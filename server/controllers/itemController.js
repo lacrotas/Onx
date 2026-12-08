@@ -3,53 +3,91 @@ const ApiError = require('../error/ApiError');
 const { Op } = require('sequelize');
 const { mediaProcessor } = require('../middleware/MediaProcessor');
 
-async function filterAndUpdateImages(currentImagesFromDB, imageStringsFromFrontend, newProcessedImages) {
+function parseImageOrder(imageOrderRaw) {
+    if (imageOrderRaw === undefined || imageOrderRaw === null || imageOrderRaw === '') {
+        return null;
+    }
+
+    let parsed = imageOrderRaw;
+    if (typeof imageOrderRaw === 'string') {
+        try {
+            parsed = JSON.parse(imageOrderRaw);
+        } catch (e) {
+            console.error('Error parsing imageOrder JSON:', e);
+            return null;
+        }
+    }
+
+    if (!Array.isArray(parsed)) {
+        return null;
+    }
+
+    return parsed.filter(entry => entry && (entry.type === 'new' || entry.type === 'existing'));
+}
+
+async function filterAndUpdateImages(currentImagesFromDB, imageStringsFromFrontend, newProcessedImages, imageOrderRaw) {
     try {
         // 1. Нормализация входных данных
         const currentImages = Array.isArray(currentImagesFromDB) ? currentImagesFromDB : [];
-
-        let frontendOrderMap = [];
-        if (Array.isArray(imageStringsFromFrontend)) {
-            frontendOrderMap = imageStringsFromFrontend;
-        } else if (imageStringsFromFrontend) {
-            frontendOrderMap = [imageStringsFromFrontend];
-        }
-
-        // Копия массива новых картинок, чтобы мы могли "вынимать" их по одной
-        // Важно: newProcessedImages идут в том же порядке, в котором файлы приходили в req.files.images
-        // Фронтенд отправляет файлы в том же порядке, что и blob-строки в imageStrings
         let availableNewImages = [...newProcessedImages];
-
-        // 2. Собираем итоговый массив в том порядке, который прислал фронтенд
         const finalImages = [];
-        const imagesToKeep = []; // Для отслеживания, что не удалять
+        const imagesToKeep = [];
 
-        for (const itemString of frontendOrderMap) {
-            if (itemString.startsWith('blob:')) {
-                // Это новая картинка. Берем следующую из обработанных
-                const newImageName = availableNewImages.shift();
-                if (newImageName) {
-                    finalImages.push(newImageName);
+        const orderList = imageOrderRaw !== undefined ? parseImageOrder(imageOrderRaw) : null;
+
+        if (Array.isArray(orderList)) {
+            for (const entry of orderList) {
+                if (entry.type === 'new') {
+                    const newImageName = availableNewImages.shift();
+                    if (newImageName) {
+                        finalImages.push(newImageName);
+                    }
+                } else if (entry.type === 'existing' && entry.url) {
+                    const foundOldImage = currentImages.find(
+                        dbImg => dbImg === entry.url || String(entry.url).includes(dbImg)
+                    );
+                    if (foundOldImage) {
+                        finalImages.push(foundOldImage);
+                        if (!imagesToKeep.includes(foundOldImage)) {
+                            imagesToKeep.push(foundOldImage);
+                        }
+                    }
                 }
-            } else {
-                // Это старая картинка (URL или имя файла)
-                // Находим её имя в currentImages
-                const foundOldImage = currentImages.find(dbImg => itemString.includes(dbImg));
+            }
+        } else {
+            let frontendOrderMap = [];
+            if (Array.isArray(imageStringsFromFrontend)) {
+                frontendOrderMap = imageStringsFromFrontend;
+            } else if (imageStringsFromFrontend) {
+                frontendOrderMap = [imageStringsFromFrontend];
+            }
 
-                if (foundOldImage) {
-                    finalImages.push(foundOldImage);
-                    imagesToKeep.push(foundOldImage);
+            // 2. Собираем итоговый массив в том порядке, который прислал фронтенд
+            for (const itemString of frontendOrderMap) {
+                if (itemString.startsWith('blob:')) {
+                    const newImageName = availableNewImages.shift();
+                    if (newImageName) {
+                        finalImages.push(newImageName);
+                    }
+                } else {
+                    const foundOldImage = currentImages.find(dbImg => itemString.includes(dbImg));
+
+                    if (foundOldImage) {
+                        finalImages.push(foundOldImage);
+                        if (!imagesToKeep.includes(foundOldImage)) {
+                            imagesToKeep.push(foundOldImage);
+                        }
+                    }
                 }
             }
         }
 
-        // Если вдруг остались "бесхозные" новые картинки (чего быть не должно при правильном фронте), добавим их в конец
+        // Если вдруг остались "бесхозные" новые картинки, добавим их в конец
         if (availableNewImages.length > 0) {
             finalImages.push(...availableNewImages);
         }
 
         // 3. Определяем, какие файлы нужно удалить (те, что были в БД, но не попали в imagesToKeep)
-        // Используем Set для уникальности, хотя filter тоже сработает
         const imagesToDelete = currentImages.filter(dbImageName => !imagesToKeep.includes(dbImageName));
 
         // 4. Удаляем лишние файлы
@@ -237,6 +275,7 @@ class itemController {
     // methods
     async addItem(req, res, next) {
         let processedImages = [];
+        let copiedImages = [];
         let processedVideo = null;
 
         try {
@@ -244,6 +283,34 @@ class itemController {
 
             processedImages = req.processedImages || [];
             processedVideo = req.processedVideo || null;
+
+            let finalImages = [...processedImages];
+            const orderList = req.body.imageOrder !== undefined ? parseImageOrder(req.body.imageOrder) : null;
+            if (Array.isArray(orderList)) {
+                const availableNewImages = [...processedImages];
+                const orderedImages = [];
+
+                for (const entry of orderList) {
+                    if (entry.type === 'new') {
+                        const newImg = availableNewImages.shift();
+                        if (newImg) {
+                            orderedImages.push(newImg);
+                        }
+                    } else if (entry.type === 'existing' && entry.url) {
+                        const copied = await mediaProcessor.copyExistingFile(entry.url, 'images');
+                        if (copied) {
+                            orderedImages.push(copied);
+                            copiedImages.push(copied);
+                        }
+                    }
+                }
+
+                if (availableNewImages.length > 0) {
+                    orderedImages.push(...availableNewImages);
+                }
+
+                finalImages = orderedImages;
+            }
 
             const targetCat = categoryId !== undefined && categoryId !== null && categoryId !== '' ? categoryId : kategoryId;
             const targetCategoryId = targetCat !== undefined && targetCat !== null && targetCat !== '' && targetCat !== 'undefined' && targetCat !== 'null' && !isNaN(parseInt(targetCat, 10))
@@ -262,7 +329,7 @@ class itemController {
 
             const item = await Item.create({
                 categoryId: targetCategoryId,
-                images: processedImages,
+                images: finalImages,
                 price: price,
                 name: name,
                 barcode: barcode && barcode.trim() ? barcode.trim() : null,
@@ -280,11 +347,12 @@ class itemController {
 
             return res.json(item);
         } catch (e) {
-            // Удаляем загруженные файлы при ошибке
-            if (processedImages.length > 0) {
+            // Удаляем загруженные и скопированные файлы при ошибке
+            const filesToCleanup = [...new Set([...processedImages, ...copiedImages])];
+            if (filesToCleanup.length > 0) {
                 try {
-                    await mediaProcessor.deleteOldFiles(processedImages, 'images');
-                    console.log('Uploaded images deleted due to error:', processedImages);
+                    await mediaProcessor.deleteOldFiles(filesToCleanup, 'images');
+                    console.log('Uploaded images deleted due to error:', filesToCleanup);
                 } catch (deleteError) {
                     console.error('Error deleting uploaded images after failure:', deleteError);
                 }
@@ -383,15 +451,16 @@ class itemController {
                 updateData.specificationsJSONB = specifications;
             }
 
-            // Обработка картинок (ТОЛЬКО если фронтенд прислал imageStrings - значит было полное редактирование формы)
-            if (req.body.imageStrings !== undefined) {
+            // Обработка картинок (ТОЛЬКО если фронтенд прислал imageOrder или imageStrings - значит было полное редактирование формы)
+            if (req.body.imageOrder !== undefined || req.body.imageStrings !== undefined) {
                 newProcessedImages = req.processedImages || [];
                 const oldImages = currentItem.images || [];
 
                 updateData.images = await filterAndUpdateImages(
                     oldImages,
                     req.body.imageStrings,
-                    newProcessedImages
+                    newProcessedImages,
+                    req.body.imageOrder
                 );
             }
 

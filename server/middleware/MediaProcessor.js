@@ -11,13 +11,16 @@ class MediaProcessor {
         try {
             console.log('Processing image:', imageFile.name);
 
-            // Создаем sharp instance сразу
-            let sharpInstance = sharp(imageFile.data);
+            const targetDir = path.resolve(__dirname, '..', 'static', outputDir);
+            fs.mkdirSync(targetDir, { recursive: true });
 
-            // Получаем метаданные
-            const metadata = await sharpInstance.metadata();
+            // Получаем метаданные до трансформаций
+            const metadata = await sharp(imageFile.data).metadata();
             console.log('Image format:', metadata.format);
             console.log('Has alpha channel:', metadata.hasAlpha);
+
+            // Автоматически применяем EXIF-ориентацию (фото со смартфонов/камер)
+            let sharpInstance = sharp(imageFile.data).rotate();
 
             let fileName;
             let extension;
@@ -57,7 +60,7 @@ class MediaProcessor {
 
             // Генерируем имя с правильным расширением
             fileName = uuid.v4() + extension;
-            const outputPath = path.resolve(__dirname, '..', 'static', outputDir, fileName);
+            const outputPath = path.join(targetDir, fileName);
 
             // Сохраняем
             await sharpInstance.toFile(outputPath);
@@ -72,8 +75,8 @@ class MediaProcessor {
 
     // Обработка массива изображений
     async processMultipleImages(imagesFiles, outputDir = 'images') {
+        const processedImages = [];
         try {
-            const processedImages = [];
             const filesArray = Array.isArray(imagesFiles) ? imagesFiles : [imagesFiles];
 
             for (const img of filesArray) {
@@ -85,19 +88,40 @@ class MediaProcessor {
         } catch (error) {
             console.error('Multiple images processing error:', error);
             // Если ошибка - удаляем уже обработанные изображения
-            if (processedImages && processedImages.length > 0) {
+            if (processedImages.length > 0) {
                 await this.deleteOldFiles(processedImages, outputDir);
             }
             throw new Error('Ошибка обработки изображений: ' + error.message);
         }
     }
 
+    // Копирование существующего изображения (например, при дублировании товара)
+    async copyExistingFile(fileName, outputDir = 'images') {
+        const safeName = path.basename(String(fileName || ''));
+        if (!safeName) return null;
+
+        const targetDir = path.resolve(__dirname, '..', 'static', outputDir);
+        const sourcePath = path.join(targetDir, safeName);
+        if (!fs.existsSync(sourcePath)) {
+            return null;
+        }
+
+        const ext = path.extname(safeName) || '.jpg';
+        const newName = uuid.v4() + ext;
+        fs.mkdirSync(targetDir, { recursive: true });
+        await fs.promises.copyFile(sourcePath, path.join(targetDir, newName));
+        return newName;
+    }
+
     // Обработка видео (сжатие)
     async processVideo(videoFile, outputDir = 'video') {
+        const targetDir = path.resolve(__dirname, '..', 'static', outputDir);
+        fs.mkdirSync(targetDir, { recursive: true });
+
         return new Promise((resolve, reject) => {
             const fileName = uuid.v4() + ".mp4";
-            const outputPath = path.resolve(__dirname, '..', 'static', outputDir, fileName);
-            const tempPath = path.resolve(__dirname, '..', 'static', outputDir, 'temp_' + fileName);
+            const outputPath = path.join(targetDir, fileName);
+            const tempPath = path.join(targetDir, 'temp_' + fileName);
 
             videoFile.mv(tempPath, (err) => {
                 if (err) {

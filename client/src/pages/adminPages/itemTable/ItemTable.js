@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { arrayMove } from '@dnd-kit/sortable';
 import { FiDownload, FiUpload, FiDollarSign, FiX } from 'react-icons/fi';
 import { fetchAllMainCategory, fetchAllKategory, fetchAllKategoryByMainKategoryId } from '../../../http/KategoryApi';
 import { fetchAllItem, postItem, deleteItemById, updateItemById } from '../../../http/itemApi';
@@ -398,12 +399,27 @@ const ItemTable = () => {
         }
     };
 
+    const createImageId = () => `img-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+    const mapExistingImages = (rawImages) => (
+        Array.isArray(rawImages)
+            ? rawImages.map(img => ({ id: createImageId(), url: img, file: null, name: img }))
+            : []
+    );
+
+    const revokeImageBlobUrls = (imagesList) => {
+        if (!Array.isArray(imagesList)) return;
+        imagesList.forEach(imgObj => {
+            if (imgObj?.file && imgObj.url?.startsWith('blob:')) {
+                URL.revokeObjectURL(imgObj.url);
+            }
+        });
+    };
+
     const openEditModal = (item) => {
         setEditingItem(item);
 
-        const itemImages = Array.isArray(item.images)
-            ? item.images.map(img => ({ url: img, file: null }))
-            : [];
+        const itemImages = mapExistingImages(item.images);
 
         const itemVideo = item.video || '';
         const localChanges = modifiedItems[item.id] || {};
@@ -445,9 +461,7 @@ const ItemTable = () => {
     const openDuplicateModal = (item) => {
         setEditingItem(null);
 
-        const itemImages = Array.isArray(item.images)
-            ? item.images.map(img => ({ url: img, file: null }))
-            : [];
+        const itemImages = mapExistingImages(item.images);
 
         const itemVideo = item.video || '';
         const itemSpecifications = item.specificationsJSONB || {};
@@ -484,6 +498,7 @@ const ItemTable = () => {
     };
 
     const closeModal = () => {
+        revokeImageBlobUrls(formData.images);
         setIsModalOpen(false);
         setEditingItem(null);
         setFiltersForCategory([]);
@@ -545,32 +560,42 @@ const ItemTable = () => {
         loadFiltersForCategory(value, currentSpecs);
     };
 
-    const handleImagesChange = (e) => {
-        const files = Array.from(e.target.files);
-        if (files.length > 0) {
-            const newImageObjects = files.map(file => ({
-                url: URL.createObjectURL(file),
-                file: file
-            }));
+    const handleAddImages = (files) => {
+        const fileList = Array.from(files || []);
+        if (fileList.length === 0) return;
 
-            setFormData(prev => ({
-                ...prev,
-                images: [...prev.images, ...newImageObjects]
-            }));
-        }
+        const newImageObjects = fileList.map(file => ({
+            id: createImageId(),
+            url: URL.createObjectURL(file),
+            file: file,
+            name: file.name
+        }));
+
+        setFormData(prev => ({
+            ...prev,
+            images: [...prev.images, ...newImageObjects]
+        }));
+    };
+
+    const reorderImages = (oldIndex, newIndex) => {
+        setFormData(prev => ({
+            ...prev,
+            images: arrayMove(prev.images, oldIndex, newIndex)
+        }));
     };
 
     const setMainImage = (index) => {
         if (index === 0) return;
 
-        const newImages = [...formData.images];
-        const [selectedImage] = newImages.splice(index, 1);
-        newImages.unshift(selectedImage);
-
-        setFormData(prev => ({
-            ...prev,
-            images: newImages
-        }));
+        setFormData(prev => {
+            const newImages = [...prev.images];
+            const [selectedImage] = newImages.splice(index, 1);
+            newImages.unshift(selectedImage);
+            return {
+                ...prev,
+                images: newImages
+            };
+        });
     };
 
     const handleVideoChange = (e) => {
@@ -594,19 +619,20 @@ const ItemTable = () => {
     };
 
     const removeImage = (index) => {
-        const imageToRemove = formData.images[index];
+        setFormData(prev => {
+            const imageToRemove = prev.images[index];
+            if (imageToRemove?.file && imageToRemove.url?.startsWith('blob:')) {
+                URL.revokeObjectURL(imageToRemove.url);
+            }
 
-        if (imageToRemove.file) {
-            URL.revokeObjectURL(imageToRemove.url);
-        }
+            const newImages = [...prev.images];
+            newImages.splice(index, 1);
 
-        const newImages = [...formData.images];
-        newImages.splice(index, 1);
-
-        setFormData(prev => ({
-            ...prev,
-            images: newImages
-        }));
+            return {
+                ...prev,
+                images: newImages
+            };
+        });
     };
 
     const getImageSource = (imageObj) => {
@@ -624,6 +650,11 @@ const ItemTable = () => {
         myFormData.append("name", formData.name);
         myFormData.append("alias", (formData.alias || '').trim());
         myFormData.append("barcode", (formData.barcode || '').trim());
+
+        const imageOrder = formData.images.map(imgObj =>
+            imgObj.file ? { type: 'new' } : { type: 'existing', url: imgObj.url }
+        );
+        myFormData.append('imageOrder', JSON.stringify(imageOrder));
 
         formData.images.forEach(imgObj => {
             myFormData.append('imageStrings', imgObj.url);
@@ -705,15 +736,18 @@ const ItemTable = () => {
             const myFormData = new FormData();
             fillFormData(myFormData);
 
+            const result = editingItem
+                ? await updateItemById(editingItem.id, myFormData)
+                : await postItem(myFormData);
+
+            if (!result) return;
+
             if (editingItem) {
-                await updateItemById(editingItem.id, myFormData);
                 setModifiedItems(prev => {
                     const newState = { ...prev };
                     delete newState[editingItem.id];
                     return newState;
                 });
-            } else {
-                await postItem(myFormData);
             }
 
             await updateFilterAttributeValues(formData.specifications);
@@ -734,11 +768,11 @@ const ItemTable = () => {
             const myFormData = new FormData();
             fillFormData(myFormData);
 
-            if (editingItem) {
-                await updateItemById(editingItem.id, myFormData);
-            } else {
-                await postItem(myFormData);
-            }
+            const result = editingItem
+                ? await updateItemById(editingItem.id, myFormData)
+                : await postItem(myFormData);
+
+            if (!result) return;
 
             await updateFilterAttributeValues(formData.specifications);
             await loadItems();
@@ -984,11 +1018,12 @@ const ItemTable = () => {
                 handleCategoryChange={handleCategoryChange}
                 handleDescriptionChange={handleDescriptionChange}
                 setMainImage={setMainImage}
+                reorderImages={reorderImages}
                 getImageSource={getImageSource}
                 removeImage={removeImage}
                 triggerImageInput={triggerImageInput}
                 imageInputRef={imageInputRef}
-                handleImagesChange={handleImagesChange}
+                handleAddImages={handleAddImages}
                 videoInputRef={videoInputRef}
                 triggerVideoInput={triggerVideoInput}
                 handleVideoChange={handleVideoChange}

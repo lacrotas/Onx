@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
+import ProductImageManager from './ProductImageManager';
 import './ItemModal.scss';
 
 const ItemModal = ({
@@ -16,11 +17,12 @@ const ItemModal = ({
     handleCategoryChange,
     handleDescriptionChange,
     setMainImage,
+    reorderImages,
     getImageSource,
     removeImage,
     triggerImageInput,
     imageInputRef,
-    handleImagesChange,
+    handleAddImages,
     videoInputRef,
     triggerVideoInput,
     handleVideoChange,
@@ -29,11 +31,27 @@ const ItemModal = ({
     handleSubmitWithoutClose
 }) => {
     if (!isModalOpen) return null;
-    console.log(formData);
+
+    const handleFileDropGuard = (e) => {
+        if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    };
 
     return (
-        <div className="modal-overlay" onClick={confirmAndCloseModal}>
-            <div className="modal-content-large" onClick={(e) => e.stopPropagation()}>
+        <div
+            className="modal-overlay"
+            onClick={confirmAndCloseModal}
+            onDragOver={handleFileDropGuard}
+            onDrop={handleFileDropGuard}
+        >
+            <div
+                className="modal-content-large"
+                onClick={(e) => e.stopPropagation()}
+                onDragOver={handleFileDropGuard}
+                onDrop={handleFileDropGuard}
+            >
                 <div className="modal-header">
                     <h2 className="my_h2">{editingItem ? 'Редактирование' : 'Добавление товара'}</h2>
                 </div>
@@ -167,35 +185,16 @@ const ItemModal = ({
                     </div>
 
                     <div className="form-group full-width">
-                        <label className="my_p">Изображения (первое - главное):</label>
-                        <div className="images-grid">
-                            {formData.images.map((imageObj, index) => (
-                                <div
-                                    key={index}
-                                    className={`image-card ${index === 0 ? 'main-image' : ''}`}
-                                    onClick={() => setMainImage(index)}
-                                >
-                                    {index === 0 && <div className="main-badge my_p_small">Главное</div>}
-                                    <img src={getImageSource(imageObj)} alt={`img-${index}`} />
-                                    <button
-                                        type="button"
-                                        className="remove-img-btn"
-                                        onClick={(e) => { e.stopPropagation(); removeImage(index); }}
-                                    >×</button>
-                                </div>
-                            ))}
-                            <div className="image-card add-card" onClick={triggerImageInput}>
-                                <span className="plus-icon">+</span>
-                            </div>
-                            <input
-                                type="file"
-                                ref={imageInputRef}
-                                onChange={handleImagesChange}
-                                accept="image/*"
-                                multiple
-                                style={{ display: 'none' }}
-                            />
-                        </div>
+                        <ProductImageManager
+                            images={formData.images}
+                            getImageSource={getImageSource}
+                            onAddImages={handleAddImages}
+                            onReorderImages={reorderImages}
+                            onSetMainImage={setMainImage}
+                            onRemoveImage={removeImage}
+                            imageInputRef={imageInputRef}
+                            triggerImageInput={triggerImageInput}
+                        />
                     </div>
 
                     <div className="form-group full-width">
