@@ -102,13 +102,17 @@ app.use(async (req, res, next) => {
                 ? `https://onx.by/static/images/${firstImage}`
                 : "https://onx.by/logo192.png";
 
-            title = `Купить ${item.name} по цене ${item.price} BYN | Onx.by`;
+            title = (item.seo_title && item.seo_title.trim())
+                ? item.seo_title.trim()
+                : `Купить ${item.name} по цене ${item.price} BYN | Onx.by`;
             
             const rawDesc = item.description || '';
             const cleanDesc = rawDesc.replace(/<[^>]*>?/gm, '').trim();
-            description = cleanDesc.length > 0 
-                ? cleanDesc.slice(0, 160) + '...'
-                : `Закажите ${item.name} по выгодной цене ${item.price} BYN с доставкой.`;
+            description = (item.seo_desc && item.seo_desc.trim())
+                ? item.seo_desc.trim()
+                : (cleanDesc.length > 0 
+                    ? cleanDesc.slice(0, 160) + '...'
+                    : `Закажите ${item.name} по выгодной цене ${item.price} BYN с доставкой.`);
             
             price = item.price;
             console.log(`[Bot Success] Товар найден: ${item.name}`);

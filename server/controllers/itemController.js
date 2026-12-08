@@ -2,6 +2,7 @@ const { Item, Category } = require('../models/models');
 const ApiError = require('../error/ApiError');
 const { Op } = require('sequelize');
 const { mediaProcessor } = require('../middleware/MediaProcessor');
+const { ensureUniqueAlias } = require('../utils/seoSlug');
 
 function parseImageOrder(imageOrderRaw) {
     if (imageOrderRaw === undefined || imageOrderRaw === null || imageOrderRaw === '') {
@@ -327,13 +328,17 @@ class itemController {
                 }
             }
 
+            const uniqueAlias = await ensureUniqueAlias(Item, alias, name, {
+                reservedSuffix: 'item'
+            });
+
             const item = await Item.create({
                 categoryId: targetCategoryId,
                 images: finalImages,
                 price: price,
                 name: name,
                 barcode: barcode && barcode.trim() ? barcode.trim() : null,
-                alias: alias && alias.trim() ? alias.trim() : null,
+                alias: uniqueAlias,
                 seo_title: seo_title && seo_title.trim() ? seo_title.trim() : null,
                 seo_desc: seo_desc && seo_desc.trim() ? seo_desc.trim() : null,
                 video: processedVideo,
@@ -423,7 +428,14 @@ class itemController {
             if (req.body.itemGroupId !== undefined) updateData.itemGroupId = req.body.itemGroupId;
             if (req.body.name !== undefined) updateData.name = req.body.name;
             if (req.body.barcode !== undefined) updateData.barcode = req.body.barcode && req.body.barcode.trim() ? req.body.barcode.trim() : null;
-            if (req.body.alias !== undefined) updateData.alias = req.body.alias && req.body.alias.trim() ? req.body.alias.trim() : null;
+            if (req.body.alias !== undefined) {
+                updateData.alias = await ensureUniqueAlias(
+                    Item,
+                    req.body.alias,
+                    req.body.name || currentItem.name,
+                    { excludeId: currentItem.id, reservedSuffix: 'item' }
+                );
+            }
             if (req.body.seo_title !== undefined) updateData.seo_title = req.body.seo_title && req.body.seo_title.trim() ? req.body.seo_title.trim() : null;
             if (req.body.seo_desc !== undefined) updateData.seo_desc = req.body.seo_desc && req.body.seo_desc.trim() ? req.body.seo_desc.trim() : null;
             if (req.body.price !== undefined) updateData.price = req.body.price;

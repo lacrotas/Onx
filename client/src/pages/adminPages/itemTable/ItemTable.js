@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { FiDownload, FiUpload, FiDollarSign, FiX } from 'react-icons/fi';
 import { fetchAllMainCategory, fetchAllKategory, fetchAllKategoryByMainKategoryId } from '../../../http/KategoryApi';
@@ -12,6 +12,7 @@ import ItemExportModal from './components/itemExportModal/ItemExportModal';
 import ItemImportModal from './components/itemImportModal/ItemImportModal';
 import ItemBulkPriceModal from './components/itemBulkPriceModal/ItemBulkPriceModal';
 import Loader from '../../../components/loader/Loader';
+import { generateUniqueAlias, generateProductSeo } from '../shared/utils/seoGenerator';
 import "./ItemTable.scss";
 
 const ItemTable = () => {
@@ -39,6 +40,8 @@ const ItemTable = () => {
     const [formData, setFormData] = useState({
         name: '',
         alias: '',
+        seo_title: '',
+        seo_desc: '',
         barcode: '',
         mainKategoryId: '',
         kategoryId: '',
@@ -50,6 +53,12 @@ const ItemTable = () => {
         isExist: true,
         isShowed: true,
         specifications: {}
+    });
+
+    const [seoAutoSync, setSeoAutoSync] = useState({
+        alias: true,
+        seo_title: true,
+        seo_desc: true
     });
 
     const [filtersForCategory, setFiltersForCategory] = useState([]);
@@ -372,6 +381,37 @@ const ItemTable = () => {
         }
     };
 
+    const existingItemAliases = useMemo(() => (
+        items
+            .filter(i => !editingItem || i.id !== editingItem.id)
+            .map(i => i.alias)
+            .filter(Boolean)
+    ), [items, editingItem]);
+
+    const getCategoryNameForSeo = (catId) => {
+        if (!catId && catId !== 0) return '';
+        const found = allCategories.find(c => String(c.id) === String(catId))
+            || categoriesByMain.find(c => String(c.id) === String(catId));
+        return found ? (found.name || '').trim() : '';
+    };
+
+    const applyProductAutoSeo = (draftData, syncFlags, aliasesList = existingItemAliases) => {
+        const next = { ...draftData };
+        if (syncFlags.alias) {
+            next.alias = generateUniqueAlias(next.name, aliasesList, { reservedSuffix: 'item' });
+        }
+        if (syncFlags.seo_title || syncFlags.seo_desc) {
+            const generated = generateProductSeo({
+                name: next.name,
+                categoryName: getCategoryNameForSeo(next.kategoryId || next.categoryId),
+                description: next.description
+            });
+            if (syncFlags.seo_title) next.seo_title = generated.seo_title;
+            if (syncFlags.seo_desc) next.seo_desc = generated.seo_desc;
+        }
+        return next;
+    };
+
     // модалка по добавлению/редактированию товара
     const openAddModal = () => {
         setEditingItem(null);
@@ -380,6 +420,8 @@ const ItemTable = () => {
         setFormData({
             name: '',
             alias: '',
+            seo_title: '',
+            seo_desc: '',
             barcode: '',
             mainKategoryId: initialMainCategoryId,
             kategoryId: '',
@@ -392,6 +434,7 @@ const ItemTable = () => {
             isShowed: true,
             specifications: {}
         });
+        setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
         setIsModalOpen(true);
 
         if (initialMainCategoryId) {
@@ -432,6 +475,8 @@ const ItemTable = () => {
         const initialFormData = {
             name: item.name || '',
             alias: item.alias || '',
+            seo_title: item.seo_title || '',
+            seo_desc: item.seo_desc || '',
             barcode: item.barcode || '',
             mainKategoryId: currentMainCategoryId,
             kategoryId: currentCategoryId,
@@ -447,6 +492,7 @@ const ItemTable = () => {
         };
 
         setFormData(initialFormData);
+        setSeoAutoSync({ alias: false, seo_title: false, seo_desc: false });
         setIsModalOpen(true);
 
         if (currentMainCategoryId) {
@@ -469,9 +515,15 @@ const ItemTable = () => {
         const currentCategory = allCategories.find(c => String(c.id) === String(currentCategoryId));
         const currentMainCategoryId = item.mainKategoryId || currentCategory?.parentId || '';
 
-        const initialFormData = {
-            name: item.name + ' (Копия)',
-            alias: item.alias ? `${item.alias}-copy` : '',
+        const copyName = item.name + ' (Копия)';
+        const allAliases = items.map(i => i.alias).filter(Boolean);
+        const fullSync = { alias: true, seo_title: true, seo_desc: true };
+
+        const initialFormData = applyProductAutoSeo({
+            name: copyName,
+            alias: '',
+            seo_title: '',
+            seo_desc: '',
             barcode: '',
             mainKategoryId: currentMainCategoryId,
             kategoryId: currentCategoryId,
@@ -484,9 +536,10 @@ const ItemTable = () => {
             isExist: item.isExist ?? true,
             isShowed: item.isShowed ?? true,
             specifications: itemSpecifications
-        };
+        }, fullSync, allAliases);
 
         setFormData(initialFormData);
+        setSeoAutoSync(fullSync);
         setIsModalOpen(true);
 
         if (currentMainCategoryId) {
@@ -514,11 +567,51 @@ const ItemTable = () => {
     const handleInputChange = (e) => {
         const { name, value, type, checked } = e.target;
         const val = type === 'checkbox' ? checked : value;
-        setFormData(prev => ({ ...prev, [name]: val }));
+        setFormData(prev => {
+            const next = { ...prev, [name]: val };
+            if (name === 'name' && !editingItem) {
+                return applyProductAutoSeo(next, seoAutoSync);
+            }
+            return next;
+        });
     };
 
     const handleDescriptionChange = (value) => {
-        setFormData(prev => ({ ...prev, description: value }));
+        setFormData(prev => {
+            const next = { ...prev, description: value };
+            if (!editingItem && seoAutoSync.seo_desc) {
+                return applyProductAutoSeo(next, { alias: false, seo_title: false, seo_desc: true });
+            }
+            return next;
+        });
+    };
+
+    const handleSeoFieldChange = (field, value) => {
+        setSeoAutoSync(prev => ({ ...prev, [field]: false }));
+        setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleGenerateSeoField = (field) => {
+        if (!editingItem) {
+            setSeoAutoSync(prev => ({ ...prev, [field]: true }));
+        }
+        setFormData(prev => applyProductAutoSeo(prev, {
+            alias: field === 'alias',
+            seo_title: field === 'seo_title',
+            seo_desc: field === 'seo_desc'
+        }));
+    };
+
+    const handleGenerateAllSeo = () => {
+        const shouldGenerateAlias = !editingItem || !String(editingItem?.alias || formData.alias || '').trim();
+        if (!editingItem) {
+            setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
+        }
+        setFormData(prev => applyProductAutoSeo(prev, {
+            alias: shouldGenerateAlias,
+            seo_title: true,
+            seo_desc: true
+        }));
     };
 
     const handleSpecificationChange = (filterNameOrFilter, value) => {
@@ -552,10 +645,17 @@ const ItemTable = () => {
         const value = e.target.value;
         const currentSpecs = formData.specifications;
 
-        setFormData(prev => ({
-            ...prev,
-            kategoryId: value
-        }));
+        setFormData(prev => {
+            const next = { ...prev, kategoryId: value };
+            if (!editingItem && (seoAutoSync.seo_title || seoAutoSync.seo_desc)) {
+                return applyProductAutoSeo(next, {
+                    alias: false,
+                    seo_title: seoAutoSync.seo_title,
+                    seo_desc: seoAutoSync.seo_desc
+                });
+            }
+            return next;
+        });
 
         loadFiltersForCategory(value, currentSpecs);
     };
@@ -649,6 +749,8 @@ const ItemTable = () => {
         myFormData.append("categoryId", catId);
         myFormData.append("name", formData.name);
         myFormData.append("alias", (formData.alias || '').trim());
+        myFormData.append("seo_title", (formData.seo_title || '').trim());
+        myFormData.append("seo_desc", (formData.seo_desc || '').trim());
         myFormData.append("barcode", (formData.barcode || '').trim());
 
         const imageOrder = formData.images.map(imgObj =>
@@ -862,6 +964,18 @@ const ItemTable = () => {
 
     const selectedItemsList = items.filter(i => selectedItemIds.has(i.id));
 
+    const selectedMainCatAlias = mainCategories.find(
+        m => String(m.id) === String(formData.mainKategoryId)
+    )?.alias;
+    const selectedSubCatAlias = (
+        allCategories.find(c => String(c.id) === String(formData.kategoryId)) ||
+        categoriesByMain.find(c => String(c.id) === String(formData.kategoryId))
+    )?.alias;
+    const productPathParts = [selectedMainCatAlias, selectedSubCatAlias].filter(Boolean);
+    const productUrlPrefix = productPathParts.length > 0
+        ? `onx.by/${productPathParts.join('/')}/`
+        : 'onx.by/';
+
     return (
         <div className="admin-page-container admin-item-editor">
             <AdminPageHeader
@@ -1030,6 +1144,12 @@ const ItemTable = () => {
                 filtersForCategory={filtersForCategory}
                 handleSpecificationChange={handleSpecificationChange}
                 handleSubmitWithoutClose={handleSubmitWithoutClose}
+                seoAutoSync={seoAutoSync}
+                existingAliases={existingItemAliases}
+                urlPrefix={productUrlPrefix}
+                onSeoFieldChange={handleSeoFieldChange}
+                onGenerateSeoField={handleGenerateSeoField}
+                onGenerateAllSeo={handleGenerateAllSeo}
             />
 
             {/* Модальное окно гибкого экспорта по категориям */}

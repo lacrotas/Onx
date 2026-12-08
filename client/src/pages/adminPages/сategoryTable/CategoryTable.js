@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { fetchAllKategory, fetchAllMainCategory, postCategory, updateCategory, deleteCategoryById } from '../../../http/KategoryApi';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
 import { AdminTable } from '../shared/components/AdminTable';
@@ -6,6 +6,7 @@ import CategoryTableRow from './components/categoryTableRow/CategoryTableRow';
 import CategoryModal from './components/categoryModal/CategoryModal';
 import "./CategoryTable.scss";
 import Loader from '../../../components/loader/Loader';
+import { generateUniqueAlias, generateSubcategorySeo } from '../shared/utils/seoGenerator';
 
 const CategoryTable = () => {
     const [categories, setCategories] = useState([]);
@@ -34,6 +35,11 @@ const CategoryTable = () => {
 
     const [modifiedCategories, setModifiedCategories] = useState({});
     const [isSaving, setIsSaving] = useState(false);
+    const [seoAutoSync, setSeoAutoSync] = useState({
+        alias: true,
+        seo_title: true,
+        seo_desc: true
+    });
     const hasChanges = Object.keys(modifiedCategories).length > 0;
 
     useEffect(() => {
@@ -187,6 +193,33 @@ const CategoryTable = () => {
         }
     };
 
+    const existingCategoryAliases = useMemo(() => (
+        categories
+            .filter(c => !editingCategory || c.id !== editingCategory.id)
+            .map(c => c.alias)
+            .filter(Boolean)
+    ), [categories, editingCategory]);
+
+    const applyCategoryAutoSeo = (draftData, syncFlags) => {
+        const next = { ...draftData };
+        const parentId = next.parentId || next.mainKategoryId;
+        const mainCat = mainCategories.find(m => String(m.id) === String(parentId));
+        const mainCategoryName = mainCat ? (mainCat.name || '').trim() : '';
+
+        if (syncFlags.alias) {
+            next.alias = generateUniqueAlias(next.name, existingCategoryAliases, { reservedSuffix: 'cat' });
+        }
+        if (syncFlags.seo_title || syncFlags.seo_desc) {
+            const generated = generateSubcategorySeo({
+                name: next.name,
+                mainCategoryName
+            });
+            if (syncFlags.seo_title) next.seo_title = generated.seo_title;
+            if (syncFlags.seo_desc) next.seo_desc = generated.seo_desc;
+        }
+        return next;
+    };
+
     const openAddModal = () => {
         setEditingCategory(null);
         const defaultParent = mainCategories.length > 0 ? mainCategories[0].id : '';
@@ -201,6 +234,7 @@ const CategoryTable = () => {
             mainKategoryId: defaultParent,
             categoryIndex: ''
         });
+        setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
         setIsModalOpen(true);
     };
 
@@ -218,6 +252,7 @@ const CategoryTable = () => {
             mainKategoryId: currentParent,
             categoryIndex: category.categoryIndex || ''
         });
+        setSeoAutoSync({ alias: false, seo_title: false, seo_desc: false });
         setIsModalOpen(true);
     };
 
@@ -234,11 +269,50 @@ const CategoryTable = () => {
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ 
-            ...prev, 
-            [name]: value,
-            ...(name === 'parentId' ? { mainKategoryId: value } : {}),
-            ...(name === 'mainKategoryId' ? { parentId: value } : {})
+        setFormData(prev => {
+            const next = {
+                ...prev,
+                [name]: value,
+                ...(name === 'parentId' ? { mainKategoryId: value } : {}),
+                ...(name === 'mainKategoryId' ? { parentId: value } : {})
+            };
+
+            if (!editingCategory && (name === 'name' || name === 'parentId' || name === 'mainKategoryId')) {
+                return applyCategoryAutoSeo(next, {
+                    alias: name === 'name' ? seoAutoSync.alias : false,
+                    seo_title: seoAutoSync.seo_title,
+                    seo_desc: seoAutoSync.seo_desc
+                });
+            }
+            return next;
+        });
+    };
+
+    const handleSeoFieldChange = (field, value) => {
+        setSeoAutoSync(prev => ({ ...prev, [field]: false }));
+        setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleGenerateSeoField = (field) => {
+        if (!editingCategory) {
+            setSeoAutoSync(prev => ({ ...prev, [field]: true }));
+        }
+        setFormData(prev => applyCategoryAutoSeo(prev, {
+            alias: field === 'alias',
+            seo_title: field === 'seo_title',
+            seo_desc: field === 'seo_desc'
+        }));
+    };
+
+    const handleGenerateAllSeo = () => {
+        const shouldGenerateAlias = !editingCategory || !String(editingCategory?.alias || formData.alias || '').trim();
+        if (!editingCategory) {
+            setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
+        }
+        setFormData(prev => applyCategoryAutoSeo(prev, {
+            alias: shouldGenerateAlias,
+            seo_title: true,
+            seo_desc: true
         }));
     };
 
@@ -266,9 +340,9 @@ const CategoryTable = () => {
         setIsSaving(true);
         try {
             const myFormData = new FormData();
-            myFormData.append("seo_title", formData.seo_title || '');
-            myFormData.append("alias", formData.alias || '');
-            myFormData.append("seo_desc", formData.seo_desc || '');
+            myFormData.append("seo_title", (formData.seo_title || '').trim());
+            myFormData.append("alias", (formData.alias || '').trim());
+            myFormData.append("seo_desc", (formData.seo_desc || '').trim());
             myFormData.append("name", formData.name || '');
             if (formData.imageFile) {
                 myFormData.append("image", formData.imageFile);
@@ -281,11 +355,11 @@ const CategoryTable = () => {
             myFormData.append("parentId", pId);
             myFormData.append("mainKategoryId", pId);
             
-            if (editingCategory) {
-                await updateCategory(editingCategory.id, myFormData);
-            } else {
-                await postCategory(myFormData);
-            }
+            const result = editingCategory
+                ? await updateCategory(editingCategory.id, myFormData)
+                : await postCategory(myFormData);
+            if (!result) return;
+
             closeModal();
             await loadCategories();
         } catch (error) {
@@ -301,9 +375,9 @@ const CategoryTable = () => {
         setIsSaving(true);
         try {
             const myFormData = new FormData();
-            myFormData.append("seo_title", formData.seo_title || '');
-            myFormData.append("seo_desc", formData.seo_desc || '');
-            myFormData.append("alias", formData.alias || '');
+            myFormData.append("seo_title", (formData.seo_title || '').trim());
+            myFormData.append("seo_desc", (formData.seo_desc || '').trim());
+            myFormData.append("alias", (formData.alias || '').trim());
             myFormData.append("name", formData.name || '');
             if (formData.imageFile) {
                 myFormData.append("image", formData.imageFile);
@@ -316,11 +390,11 @@ const CategoryTable = () => {
             myFormData.append("parentId", pId);
             myFormData.append("mainKategoryId", pId);
 
-            if (editingCategory) {
-                await updateCategory(editingCategory.id, myFormData);
-            } else {
-                await postCategory(myFormData);
-            }
+            const result = editingCategory
+                ? await updateCategory(editingCategory.id, myFormData)
+                : await postCategory(myFormData);
+            if (!result) return;
+
             await loadCategories();
         } catch (error) {
             console.error(error);
@@ -352,6 +426,11 @@ const CategoryTable = () => {
     };
 
     const subCategories = filteredCategories.filter(c => c.parentId != 0);
+
+    const selectedMainCatAlias = mainCategories.find(
+        m => String(m.id) === String(formData.parentId || formData.mainKategoryId)
+    )?.alias;
+    const subcatUrlPrefix = selectedMainCatAlias ? `onx.by/${selectedMainCatAlias}/` : 'onx.by/';
 
     const COLUMNS = [
         { label: 'Название', sortKey: 'name' },
@@ -422,6 +501,12 @@ const CategoryTable = () => {
                 triggerFileInput={triggerFileInput}
                 fileInputRef={fileInputRef}
                 handleFileChange={handleFileChange}
+                seoAutoSync={seoAutoSync}
+                existingAliases={existingCategoryAliases}
+                urlPrefix={subcatUrlPrefix}
+                onSeoFieldChange={handleSeoFieldChange}
+                onGenerateSeoField={handleGenerateSeoField}
+                onGenerateAllSeo={handleGenerateAllSeo}
             />
 
             {/* Глобальный лоадер */}

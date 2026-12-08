@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -15,30 +15,39 @@ import {
 import {
   postCategory,
   fetchAllMainCategory,
+  fetchAllKategory,
   updateCategory,
   deleteCategoryById
 } from '../../../http/KategoryApi';
 import SortableCard from './sortableCard/SortableCard';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
+import SeoFieldsSection from '../shared/components/SeoFieldsSection';
+import { generateUniqueAlias, generateMainCategorySeo } from '../shared/utils/seoGenerator';
 import "./MainCategoryTable.scss";
 
 const MainCategoryTable = () => {
   const [categories, setCategories] = useState([]);
+  const [allCategoriesList, setAllCategoriesList] = useState([]);
   const [hasChanges, setHasChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [formData, setFormData] = useState({ name: '', imageFile: null, imageUrl: '', seo_title: '', seo_desc: '', alias: '', parentId: 0});
+  const [seoAutoSync, setSeoAutoSync] = useState({ alias: true, seo_title: true, seo_desc: true });
 
   const fileInputRef = useRef(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const loadCategories = useCallback(async () => {
     try {
-      const data = await fetchAllMainCategory();
+      const [data, allCats] = await Promise.all([
+        fetchAllMainCategory(),
+        fetchAllKategory().catch(() => [])
+      ]);
       const sorted = data.sort((a, b) => (a.gridItemIndex || 0) - (b.gridItemIndex || 0));
       setCategories(sorted);
+      setAllCategoriesList(Array.isArray(allCats) ? allCats : []);
       setHasChanges(false);
     } catch (error) {
       console.error("Ошибка при загрузке категорий:", error);
@@ -92,18 +101,40 @@ const MainCategoryTable = () => {
     }
   };
 
+  const existingCategoryAliases = useMemo(() => {
+    const pool = allCategoriesList.length > 0 ? allCategoriesList : categories;
+    return pool
+      .filter(c => !editingCategory || c.id !== editingCategory.id)
+      .map(c => c.alias)
+      .filter(Boolean);
+  }, [allCategoriesList, categories, editingCategory]);
+
+  const applyMainCategoryAutoSeo = (draftData, syncFlags) => {
+    const next = { ...draftData };
+    if (syncFlags.alias) {
+      next.alias = generateUniqueAlias(next.name, existingCategoryAliases, { reservedSuffix: 'cat' });
+    }
+    if (syncFlags.seo_title || syncFlags.seo_desc) {
+      const generated = generateMainCategorySeo({ name: next.name });
+      if (syncFlags.seo_title) next.seo_title = generated.seo_title;
+      if (syncFlags.seo_desc) next.seo_desc = generated.seo_desc;
+    }
+    return next;
+  };
+
   const toggleModal = (category = null) => {
     if (category) {
       setEditingCategory(category);
       setFormData({
-        name: category.name,
+        name: category.name || '',
         imageFile: null,
         imageUrl: `${process.env.REACT_APP_API_URL}static/images/${category.image}`,
-        seo_title: category.seo_title,
-        alias: category.alias,
-        seo_desc: category.seo_desc,
+        seo_title: category.seo_title || '',
+        alias: category.alias || '',
+        seo_desc: category.seo_desc || '',
         parentId: 0,
       });
+      setSeoAutoSync({ alias: false, seo_title: false, seo_desc: false });
     } else {
       setEditingCategory(null);
       setFormData({ name: '', imageFile: null, imageUrl: '', 
@@ -112,8 +143,48 @@ const MainCategoryTable = () => {
         seo_desc: '',
         parentId: 0,
       });
+      setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
     }
     setIsModalOpen(!isModalOpen);
+  };
+
+  const handleNameChange = (e) => {
+    const value = e.target.value;
+    setFormData(prev => {
+      const next = { ...prev, name: value };
+      if (!editingCategory) {
+        return applyMainCategoryAutoSeo(next, seoAutoSync);
+      }
+      return next;
+    });
+  };
+
+  const handleSeoFieldChange = (field, value) => {
+    setSeoAutoSync(prev => ({ ...prev, [field]: false }));
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleGenerateSeoField = (field) => {
+    if (!editingCategory) {
+      setSeoAutoSync(prev => ({ ...prev, [field]: true }));
+    }
+    setFormData(prev => applyMainCategoryAutoSeo(prev, {
+      alias: field === 'alias',
+      seo_title: field === 'seo_title',
+      seo_desc: field === 'seo_desc'
+    }));
+  };
+
+  const handleGenerateAllSeo = () => {
+    const shouldGenerateAlias = !editingCategory || !String(editingCategory?.alias || formData.alias || '').trim();
+    if (!editingCategory) {
+      setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
+    }
+    setFormData(prev => applyMainCategoryAutoSeo(prev, {
+      alias: shouldGenerateAlias,
+      seo_title: true,
+      seo_desc: true
+    }));
   };
 
   const handleFileChange = (e) => {
@@ -143,20 +214,19 @@ const MainCategoryTable = () => {
     if (e) e.preventDefault();
     const fd = new FormData();
     fd.append("name", formData.name);
-    fd.append("seo_title", formData.seo_title);
-    fd.append("seo_desc", formData.seo_desc);
-    fd.append("alias", formData.alias);
+    fd.append("seo_title", (formData.seo_title || '').trim());
+    fd.append("seo_desc", (formData.seo_desc || '').trim());
+    fd.append("alias", (formData.alias || '').trim());
     fd.append("parentId", 0);
     if (formData.imageFile) {
       fd.append("image", formData.imageFile);
     }
 
     try {
-      if (editingCategory) {
-        await updateCategory(editingCategory.id, fd);
-      } else {
-        await postCategory(fd);
-      }
+      const result = editingCategory
+        ? await updateCategory(editingCategory.id, fd)
+        : await postCategory(fd);
+      if (!result) return;
       setIsModalOpen(false);
       loadCategories();
     } catch (error) {
@@ -207,38 +277,26 @@ const MainCategoryTable = () => {
                   type="text"
                   className="form-input my_p"
                   value={formData.name}
-                  onChange={e => setFormData({ ...formData, name: e.target.value })}
+                  onChange={handleNameChange}
                   required
                 />
               </div>
               <div className="form-group">
-                <label className="label my_p">Seo title:</label>
-                <input
-                  type="text"
-                  className="form-input my_p"
-                  value={formData.seo_title}
-                  onChange={e => setFormData({ ...formData, seo_title: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label className="label my_p">Seo description:</label>
-                <input
-                  type="text"
-                  className="form-input my_p"
-                  value={formData.seo_desc}
-                  onChange={e => setFormData({ ...formData, seo_desc: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label className="label my_p">Название в url:</label>
-                <input
-                  type="text"
-                  className="form-input my_p"
-                  value={formData.alias}
-                  onChange={e => setFormData({ ...formData, alias: e.target.value })}
-                  required
+                <SeoFieldsSection
+                  alias={formData.alias}
+                  seoTitle={formData.seo_title}
+                  seoDesc={formData.seo_desc}
+                  onFieldChange={handleSeoFieldChange}
+                  onGenerateField={handleGenerateSeoField}
+                  onGenerateAll={handleGenerateAllSeo}
+                  autoSync={seoAutoSync}
+                  isEditing={Boolean(editingCategory)}
+                  originalAlias={editingCategory?.alias || ''}
+                  existingAliases={existingCategoryAliases}
+                  urlPrefix="onx.by/"
+                  aliasLabel="Название в url"
+                  aliasPlaceholder="например: fitnes-aksessuary"
+                  aliasRequired
                 />
               </div>
               <div className="form-group">

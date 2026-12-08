@@ -190,8 +190,12 @@ const CurrentItemPage = () => {
         return [];
     };
     // --- SEO ДАННЫЕ ---
-    const pageTitle = `Купить ${item.name} по цене ${item.price} BYN в Минске | ${kategory?.name || 'ONX'}`;
-    const plainDescription = stripHtml(item.description).slice(0, 160) || `Закажите ${item.name} по низкой цене ${item.price} BYN с доставкой по всей Беларуси.`;
+    const pageTitle = (item.seo_title && item.seo_title.trim())
+        ? item.seo_title.trim()
+        : `Купить ${item.name} по цене ${item.price} BYN в Минске | ${kategory?.name || 'ONX'}`;
+    const plainDescription = (item.seo_desc && item.seo_desc.trim())
+        ? item.seo_desc.trim()
+        : (stripHtml(item.description).slice(0, 160) || `Закажите ${item.name} по низкой цене ${item.price} BYN с доставкой по всей Беларуси.`);
     const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
     const imagesList = parsePostgresArray(item?.images);
     const firstImageFilename = imagesList[0] || '';

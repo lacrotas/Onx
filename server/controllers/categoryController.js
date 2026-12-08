@@ -1,6 +1,7 @@
 const { Category } = require('../models/models');
 const ApiError = require('../error/ApiError');
 const { mediaProcessor } = require('../middleware/MediaProcessor');
+const { ensureUniqueAlias } = require('../utils/seoSlug');
 
 class CategoryController {
 
@@ -65,6 +66,10 @@ class CategoryController {
                 }
             }
 
+            const uniqueAlias = await ensureUniqueAlias(Category, alias, name, {
+                reservedSuffix: 'cat'
+            });
+
             const curentCategory = await Category.create({
                 name,
                 image: fileName,
@@ -72,7 +77,7 @@ class CategoryController {
                 gridSpace: 1,
                 seo_title: seo_title || '',
                 seo_desc: seo_desc || '',
-                alias: alias || '',
+                alias: uniqueAlias,
                 parentId: parsedParentId,
                 categoryIndex: parsedCategoryIndex
             });
@@ -139,7 +144,14 @@ class CategoryController {
             if (gridSpace !== undefined) updateData.gridSpace = gridSpace;
             if (seo_title !== undefined) updateData.seo_title = seo_title;
             if (seo_desc !== undefined) updateData.seo_desc = seo_desc;
-            if (alias !== undefined) updateData.alias = alias;
+            if (alias !== undefined) {
+                updateData.alias = await ensureUniqueAlias(
+                    Category,
+                    alias,
+                    name || curentCategory.name,
+                    { excludeId: curentCategory.id, reservedSuffix: 'cat' }
+                );
+            }
 
             const rawParent = parentId !== undefined && parentId !== 'undefined' ? parentId : mainKategoryId;
             if (rawParent !== undefined && rawParent !== null && rawParent !== '' && rawParent !== 'null' && rawParent !== 'undefined') {

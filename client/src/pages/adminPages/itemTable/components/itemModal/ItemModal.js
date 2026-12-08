@@ -2,6 +2,7 @@ import React from 'react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import ProductImageManager from './ProductImageManager';
+import SeoFieldsSection from '../../../shared/components/SeoFieldsSection';
 import './ItemModal.scss';
 
 const ItemModal = ({
@@ -28,7 +29,13 @@ const ItemModal = ({
     handleVideoChange,
     filtersForCategory,
     handleSpecificationChange,
-    handleSubmitWithoutClose
+    handleSubmitWithoutClose,
+    seoAutoSync,
+    existingAliases,
+    urlPrefix,
+    onSeoFieldChange,
+    onGenerateSeoField,
+    onGenerateAllSeo
 }) => {
     if (!isModalOpen) return null;
 
@@ -116,29 +123,16 @@ const ItemModal = ({
                         </div>
                     </div>
 
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label className="my_p">URL (alias):</label>
-                            <input
-                                type="text"
-                                name="alias"
-                                value={formData.alias || ''}
-                                onChange={handleInputChange}
-                                placeholder="например: calviano-comfort"
-                                className="form-input my_p"
-                            />
-                        </div>
-                        <div className="form-group">
-                            <label className="my_p">Артикул:</label>
-                            <input
-                                type="text"
-                                name="barcode"
-                                value={formData.barcode || ''}
-                                onChange={handleInputChange}
-                                placeholder="например: ART-12345 или 4810123456789"
-                                className="form-input my_p"
-                            />
-                        </div>
+                    <div className="form-group full-width">
+                        <label className="my_p">Артикул:</label>
+                        <input
+                            type="text"
+                            name="barcode"
+                            value={formData.barcode || ''}
+                            onChange={handleInputChange}
+                            placeholder="например: ART-12345 или 4810123456789"
+                            className="form-input my_p"
+                        />
                     </div>
 
                     <div className="form-row checkbox-row">
@@ -182,6 +176,24 @@ const ItemModal = ({
                                 }}
                             />
                         </div>
+                    </div>
+
+                    <div className="form-group full-width">
+                        <SeoFieldsSection
+                            alias={formData.alias}
+                            seoTitle={formData.seo_title}
+                            seoDesc={formData.seo_desc}
+                            onFieldChange={onSeoFieldChange}
+                            onGenerateField={onGenerateSeoField}
+                            onGenerateAll={onGenerateAllSeo}
+                            autoSync={seoAutoSync}
+                            isEditing={Boolean(editingItem)}
+                            originalAlias={editingItem?.alias || ''}
+                            existingAliases={existingAliases}
+                            urlPrefix={urlPrefix}
+                            aliasLabel="URL (alias)"
+                            aliasPlaceholder="например: gantel-geksagonalnaya-20kg"
+                        />
                     </div>
 
                     <div className="form-group full-width">

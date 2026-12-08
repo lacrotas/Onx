@@ -1,4 +1,5 @@
 import React from 'react';
+import SeoFieldsSection from '../../../shared/components/SeoFieldsSection';
 import './CategoryModal.scss';
 
 const CategoryModal = ({
@@ -13,7 +14,13 @@ const CategoryModal = ({
     getMainCategoryName,
     triggerFileInput,
     fileInputRef,
-    handleFileChange
+    handleFileChange,
+    seoAutoSync,
+    existingAliases,
+    urlPrefix,
+    onSeoFieldChange,
+    onGenerateSeoField,
+    onGenerateAllSeo
 }) => {
     if (!isModalOpen) return null;
     return (
@@ -101,38 +108,21 @@ const CategoryModal = ({
                     </div>
                     
                     <div className="form-group">
-                        <label className="my_p">Ссылка в url:</label>
-                        <input
-                            type="text"
-                            name="alias"
-                            value={formData.alias}
-                            onChange={handleInputChange}
-                            required
-                            className="form-input my_p"
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label className="my_p">Seo title:</label>
-                        <input
-                            type="text"
-                            name="seo_title"
-                            value={formData.seo_title}
-                            onChange={handleInputChange}
-                            required
-                            className="form-input my_p"
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label className="my_p">Seo description:</label>
-                        <input
-                            type="text"
-                            name="seo_desc"
-                            value={formData.seo_desc}
-                            onChange={handleInputChange}
-                            required
-                            className="form-input my_p"
+                        <SeoFieldsSection
+                            alias={formData.alias}
+                            seoTitle={formData.seo_title}
+                            seoDesc={formData.seo_desc}
+                            onFieldChange={onSeoFieldChange}
+                            onGenerateField={onGenerateSeoField}
+                            onGenerateAll={onGenerateAllSeo}
+                            autoSync={seoAutoSync}
+                            isEditing={Boolean(editingCategory)}
+                            originalAlias={editingCategory?.alias || ''}
+                            existingAliases={existingAliases}
+                            urlPrefix={urlPrefix}
+                            aliasLabel="Ссылка в url"
+                            aliasPlaceholder="например: silovye-ramy"
+                            aliasRequired
                         />
                     </div>
 
