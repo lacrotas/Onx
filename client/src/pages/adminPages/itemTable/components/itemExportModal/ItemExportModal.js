@@ -69,10 +69,19 @@ const ItemExportModal = ({
         return counts;
     }, [items]);
 
-    // Группировка категорий по главным категориям
+    // Группировка категорий по главным категориям (сортировка А-Я)
     const categoryTree = useMemo(() => {
-        return mainCategories.map(mainCat => {
-            const subs = allCategories.filter(cat => String(cat.parentId) === String(mainCat.id));
+        const sortByNameRu = (list) => [...list].sort((a, b) =>
+            String(a?.name ?? '').trim().localeCompare(String(b?.name ?? '').trim(), 'ru', {
+                sensitivity: 'base',
+                numeric: true
+            })
+        );
+
+        return sortByNameRu(mainCategories).map(mainCat => {
+            const subs = sortByNameRu(
+                allCategories.filter(cat => String(cat.parentId) === String(mainCat.id))
+            );
             const directCount = itemsCountByCatId[String(mainCat.id)] || 0;
             const subsTotal = subs.reduce((acc, sub) => acc + (itemsCountByCatId[String(sub.id)] || 0), 0);
             const totalItems = directCount + subsTotal;

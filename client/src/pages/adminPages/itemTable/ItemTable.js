@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { FiDownload, FiUpload, FiDollarSign, FiX } from 'react-icons/fi';
-import { fetchAllMainCategory, fetchAllKategory, fetchAllKategoryByMainKategoryId } from '../../../http/KategoryApi';
+import { fetchAllMainCategory, fetchAllKategory } from '../../../http/KategoryApi';
 import { fetchAllItem, postItem, deleteItemById, updateItemById } from '../../../http/itemApi';
 import { fetchAllFiltersByCategoryId, updateFilter } from '../../../http/filterApi';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
@@ -15,12 +15,17 @@ import Loader from '../../../components/loader/Loader';
 import { generateUniqueAlias, generateProductSeo } from '../shared/utils/seoGenerator';
 import "./ItemTable.scss";
 
+const compareRu = (a, b) =>
+    String(a ?? '').trim().localeCompare(String(b ?? '').trim(), 'ru', {
+        sensitivity: 'base',
+        numeric: true
+    });
+
 const ItemTable = () => {
     const [items, setItems] = useState([]);
     const [filteredItems, setFilteredItems] = useState([]);
     const [mainCategories, setMainCategories] = useState([]);
     const [allCategories, setAllCategories] = useState([]);
-    const [categoriesByMain, setCategoriesByMain] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedFilterCategory, setSelectedFilterCategory] = useState('');
 
@@ -75,6 +80,29 @@ const ItemTable = () => {
         loadAllCategories();
     }, []);
 
+    const sortedSubCategories = useMemo(() => (
+        allCategories
+            .filter(cat => Number(cat.parentId) > 0)
+            .sort((a, b) => compareRu(a.name, b.name))
+    ), [allCategories]);
+
+    const modalCategories = useMemo(() => {
+        const currentCategoryId = formData.kategoryId || formData.categoryId;
+        if (!currentCategoryId) return sortedSubCategories;
+
+        const alreadyIncluded = sortedSubCategories.some(
+            cat => String(cat.id) === String(currentCategoryId)
+        );
+        if (alreadyIncluded) return sortedSubCategories;
+
+        const legacyCategory = allCategories.find(
+            cat => String(cat.id) === String(currentCategoryId)
+        );
+        if (!legacyCategory) return sortedSubCategories;
+
+        return [...sortedSubCategories, legacyCategory].sort((a, b) => compareRu(a.name, b.name));
+    }, [sortedSubCategories, allCategories, formData.kategoryId, formData.categoryId]);
+
     useEffect(() => {
         let result = items.filter(item => {
             const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -92,6 +120,11 @@ const ItemTable = () => {
 
         if (sortConfig.key) {
             result.sort((a, b) => {
+                if (sortConfig.key === 'price') {
+                    const diff = (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
+                    return sortConfig.direction === 'ascending' ? diff : -diff;
+                }
+
                 let aValue = a[sortConfig.key];
                 let bValue = b[sortConfig.key];
 
@@ -101,21 +134,10 @@ const ItemTable = () => {
                 } else if (sortConfig.key === 'kategoryId' || sortConfig.key === 'categoryId') {
                     aValue = getCategoryName(a.categoryId || a.kategoryId);
                     bValue = getCategoryName(b.categoryId || b.kategoryId);
-                } else if (sortConfig.key === 'price') {
-                    aValue = parseFloat(a.price) || 0;
-                    bValue = parseFloat(b.price) || 0;
                 }
 
-                if (aValue === null || aValue === undefined) aValue = '';
-                if (bValue === null || bValue === undefined) bValue = '';
-
-                if (aValue < bValue) {
-                    return sortConfig.direction === 'ascending' ? -1 : 1;
-                }
-                if (aValue > bValue) {
-                    return sortConfig.direction === 'ascending' ? 1 : -1;
-                }
-                return 0;
+                const diff = compareRu(aValue, bValue);
+                return sortConfig.direction === 'ascending' ? diff : -diff;
             });
         }
 
@@ -148,30 +170,6 @@ const ItemTable = () => {
             setAllCategories(data);
         } catch (error) {
             console.error('Error loading categories:', error);
-        }
-    };
-
-    const loadCategoriesByMainCategory = async (mainCategoryId) => {
-        try {
-            const data = await fetchAllKategoryByMainKategoryId(mainCategoryId);
-            setCategoriesByMain(data);
-
-            if (formData.kategoryId && !data.some(cat => cat.id === formData.kategoryId)) {
-                setFormData(prev => ({
-                    ...prev,
-                    kategoryId: data.length > 0 ? data[0].id : ''
-                }));
-
-                if (data.length > 0) {
-                    loadFiltersForCategory(data[0].id);
-                } else {
-                    setFiltersForCategory([]);
-                    setFormData(prev => ({ ...prev, specifications: {} }));
-                }
-            }
-        } catch (error) {
-            console.error('Error loading categories by main category:', error);
-            setCategoriesByMain([]);
         }
     };
 
@@ -390,9 +388,17 @@ const ItemTable = () => {
 
     const getCategoryNameForSeo = (catId) => {
         if (!catId && catId !== 0) return '';
-        const found = allCategories.find(c => String(c.id) === String(catId))
-            || categoriesByMain.find(c => String(c.id) === String(catId));
+        const found = allCategories.find(c => String(c.id) === String(catId));
         return found ? (found.name || '').trim() : '';
+    };
+
+    const getMainCategoryIdForCategory = (catId, fallbackMainId = '') => {
+        if (!catId && catId !== 0) return '';
+        const category = allCategories.find(c => String(c.id) === String(catId));
+        if (category) {
+            return Number(category.parentId) > 0 ? category.parentId : '';
+        }
+        return fallbackMainId;
     };
 
     const applyProductAutoSeo = (draftData, syncFlags, aliasesList = existingItemAliases) => {
@@ -415,7 +421,6 @@ const ItemTable = () => {
     // модалка по добавлению/редактированию товара
     const openAddModal = () => {
         setEditingItem(null);
-        const initialMainCategoryId = mainCategories.length > 0 ? mainCategories[0].id : '';
 
         setFormData({
             name: '',
@@ -423,8 +428,9 @@ const ItemTable = () => {
             seo_title: '',
             seo_desc: '',
             barcode: '',
-            mainKategoryId: initialMainCategoryId,
+            mainKategoryId: '',
             kategoryId: '',
+            categoryId: '',
             price: '',
             description: '',
             video: null,
@@ -434,12 +440,9 @@ const ItemTable = () => {
             isShowed: true,
             specifications: {}
         });
+        setFiltersForCategory([]);
         setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
         setIsModalOpen(true);
-
-        if (initialMainCategoryId) {
-            loadCategoriesByMainCategory(initialMainCategoryId);
-        }
     };
 
     const createImageId = () => `img-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -469,8 +472,7 @@ const ItemTable = () => {
         const itemSpecifications = item.specificationsJSONB || {};
 
         const currentCategoryId = item.categoryId || item.kategoryId || '';
-        const currentCategory = allCategories.find(c => String(c.id) === String(currentCategoryId));
-        const currentMainCategoryId = item.mainKategoryId || currentCategory?.parentId || '';
+        const currentMainCategoryId = getMainCategoryIdForCategory(currentCategoryId, item.mainKategoryId || '');
 
         const initialFormData = {
             name: item.name || '',
@@ -495,12 +497,10 @@ const ItemTable = () => {
         setSeoAutoSync({ alias: false, seo_title: false, seo_desc: false });
         setIsModalOpen(true);
 
-        if (currentMainCategoryId) {
-            loadCategoriesByMainCategory(currentMainCategoryId);
-        }
-
         if (currentCategoryId) {
             loadFiltersForCategory(currentCategoryId, itemSpecifications);
+        } else {
+            setFiltersForCategory([]);
         }
     };
 
@@ -512,8 +512,7 @@ const ItemTable = () => {
         const itemVideo = item.video || '';
         const itemSpecifications = item.specificationsJSONB || {};
         const currentCategoryId = item.categoryId || item.kategoryId || '';
-        const currentCategory = allCategories.find(c => String(c.id) === String(currentCategoryId));
-        const currentMainCategoryId = item.mainKategoryId || currentCategory?.parentId || '';
+        const currentMainCategoryId = getMainCategoryIdForCategory(currentCategoryId, item.mainKategoryId || '');
 
         const copyName = item.name + ' (Копия)';
         const allAliases = items.map(i => i.alias).filter(Boolean);
@@ -542,11 +541,10 @@ const ItemTable = () => {
         setSeoAutoSync(fullSync);
         setIsModalOpen(true);
 
-        if (currentMainCategoryId) {
-            loadCategoriesByMainCategory(currentMainCategoryId);
-        }
         if (currentCategoryId) {
             loadFiltersForCategory(currentCategoryId, itemSpecifications);
+        } else {
+            setFiltersForCategory([]);
         }
     };
 
@@ -555,7 +553,6 @@ const ItemTable = () => {
         setIsModalOpen(false);
         setEditingItem(null);
         setFiltersForCategory([]);
-        setCategoriesByMain([]);
     };
 
     const confirmAndCloseModal = () => {
@@ -631,22 +628,18 @@ const ItemTable = () => {
         }));
     };
 
-    const handleMainCategoryChange = (e) => {
-        const value = e.target.value;
-        setFormData(prev => ({
-            ...prev,
-            mainKategoryId: value,
-            kategoryId: ''
-        }));
-        loadCategoriesByMainCategory(value);
-    };
-
     const handleCategoryChange = (e) => {
         const value = e.target.value;
+        const derivedMainCategoryId = getMainCategoryIdForCategory(value, '');
         const currentSpecs = formData.specifications;
 
         setFormData(prev => {
-            const next = { ...prev, kategoryId: value };
+            const next = {
+                ...prev,
+                kategoryId: value,
+                categoryId: value,
+                mainKategoryId: derivedMainCategoryId
+            };
             if (!editingItem && (seoAutoSync.seo_title || seoAutoSync.seo_desc)) {
                 return applyProductAutoSeo(next, {
                     alias: false,
@@ -657,7 +650,12 @@ const ItemTable = () => {
             return next;
         });
 
-        loadFiltersForCategory(value, currentSpecs);
+        if (value) {
+            loadFiltersForCategory(value, currentSpecs);
+        } else {
+            setFiltersForCategory([]);
+            setFormData(prev => ({ ...prev, specifications: {} }));
+        }
     };
 
     const handleAddImages = (files) => {
@@ -964,14 +962,14 @@ const ItemTable = () => {
 
     const selectedItemsList = items.filter(i => selectedItemIds.has(i.id));
 
-    const selectedMainCatAlias = mainCategories.find(
-        m => String(m.id) === String(formData.mainKategoryId)
-    )?.alias;
-    const selectedSubCatAlias = (
-        allCategories.find(c => String(c.id) === String(formData.kategoryId)) ||
-        categoriesByMain.find(c => String(c.id) === String(formData.kategoryId))
-    )?.alias;
-    const productPathParts = [selectedMainCatAlias, selectedSubCatAlias].filter(Boolean);
+    const selectedSubCat = allCategories.find(
+        c => String(c.id) === String(formData.kategoryId || formData.categoryId)
+    );
+    const resolvedMainCatId = getMainCategoryIdForCategory(selectedSubCat?.id, formData.mainKategoryId);
+    const selectedMainCat = mainCategories.find(
+        m => String(m.id) === String(resolvedMainCatId)
+    );
+    const productPathParts = [selectedMainCat?.alias, selectedSubCat?.alias].filter(Boolean);
     const productUrlPrefix = productPathParts.length > 0
         ? `onx.by/${productPathParts.join('/')}/`
         : 'onx.by/';
@@ -1019,8 +1017,8 @@ const ItemTable = () => {
                     className="admin-form-select"
                 >
                     <option value="">Все категории</option>
-                    {allCategories.map(cat => (
-                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    {sortedSubCategories.map(cat => (
+                        <option key={cat.id} value={cat.id}>{(cat.name || '').trim()}</option>
                     ))}
                 </select>
             </AdminPageHeader>
@@ -1126,9 +1124,7 @@ const ItemTable = () => {
                 formData={formData}
                 handleInputChange={handleInputChange}
                 handleSubmit={handleSubmit}
-                mainCategories={mainCategories}
-                handleMainCategoryChange={handleMainCategoryChange}
-                categoriesByMain={categoriesByMain}
+                categories={modalCategories}
                 handleCategoryChange={handleCategoryChange}
                 handleDescriptionChange={handleDescriptionChange}
                 setMainImage={setMainImage}

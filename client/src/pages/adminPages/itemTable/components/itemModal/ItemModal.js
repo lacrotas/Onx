@@ -12,9 +12,7 @@ const ItemModal = ({
     formData,
     handleInputChange,
     handleSubmit,
-    mainCategories,
-    handleMainCategoryChange,
-    categoriesByMain,
+    categories = [],
     handleCategoryChange,
     handleDescriptionChange,
     setMainImage,
@@ -91,21 +89,6 @@ const ItemModal = ({
 
                     <div className="form-row">
                         <div className="form-group">
-                            <label className="my_p">Главная категория:</label>
-                            <select
-                                name="mainKategoryId"
-                                value={formData.mainKategoryId}
-                                onChange={handleMainCategoryChange}
-                                className="form-select my_p"
-                                required
-                            >
-                                <option value="">Выберите...</option>
-                                {mainCategories.map(mainCat => (
-                                    <option key={mainCat.id} value={mainCat.id}>{mainCat.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="form-group">
                             <label className="my_p">Категория:</label>
                             <select
                                 name="kategoryId"
@@ -113,26 +96,27 @@ const ItemModal = ({
                                 onChange={handleCategoryChange}
                                 className="form-select my_p"
                                 required
-                                disabled={!formData.mainKategoryId || categoriesByMain.length === 0}
+                                disabled={categories.length === 0}
                             >
                                 <option value="">Выберите...</option>
-                                {categoriesByMain.map(category => (
-                                    <option key={category.id} value={category.id}>{category.name}</option>
+                                {categories.map(category => (
+                                    <option key={category.id} value={category.id}>
+                                        {(category.name || '').trim()}
+                                    </option>
                                 ))}
                             </select>
                         </div>
-                    </div>
-
-                    <div className="form-group full-width">
-                        <label className="my_p">Артикул:</label>
-                        <input
-                            type="text"
-                            name="barcode"
-                            value={formData.barcode || ''}
-                            onChange={handleInputChange}
-                            placeholder="например: ART-12345 или 4810123456789"
-                            className="form-input my_p"
-                        />
+                        <div className="form-group">
+                            <label className="my_p">Артикул:</label>
+                            <input
+                                type="text"
+                                name="barcode"
+                                value={formData.barcode || ''}
+                                onChange={handleInputChange}
+                                placeholder="например: ART-12345 или 4810123456789"
+                                className="form-input my_p"
+                            />
+                        </div>
                     </div>
 
                     <div className="form-row checkbox-row">
