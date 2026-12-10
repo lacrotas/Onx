@@ -28,6 +28,7 @@ export function AdminTable({
                                         key={col.key || index}
                                         style={col.width ? { width: col.width } : undefined}
                                         className={`${isSortable ? 'sortable-th' : ''} ${col.align ? `text-${col.align}` : ''}`}
+                                        title={col.title}
                                         onClick={isSortable ? () => onSort(col.sortKey) : undefined}
                                     >
                                         <div className="th-content">

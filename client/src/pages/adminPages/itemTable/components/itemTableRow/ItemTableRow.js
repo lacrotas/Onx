@@ -9,15 +9,23 @@ const ItemTableRow = ({
     getCategoryName,
     onInlineToggle,
     onInlinePriceCommit,
+    onInlineSortOrderCommit,
     openEditModal,
     openDuplicateModal,
     handleDelete
 }) => {
     const [priceDraft, setPriceDraft] = useState(item.price !== undefined && item.price !== null ? String(item.price) : '');
+    const savedSortOrder = Number.isNaN(parseInt(item.sortOrder, 10)) ? 0 : parseInt(item.sortOrder, 10);
+    const [sortOrderDraft, setSortOrderDraft] = useState(String(savedSortOrder));
 
     useEffect(() => {
         setPriceDraft(item.price !== undefined && item.price !== null ? String(item.price) : '');
     }, [item.price]);
+
+    useEffect(() => {
+        const nextSaved = Number.isNaN(parseInt(item.sortOrder, 10)) ? 0 : parseInt(item.sortOrder, 10);
+        setSortOrderDraft(String(nextSaved));
+    }, [item.sortOrder]);
 
     const commitPrice = () => {
         const trimmed = String(priceDraft).trim();
@@ -42,11 +50,39 @@ const ItemTableRow = ({
         }
     };
 
+    const commitSortOrder = () => {
+        const saved = Number.isNaN(parseInt(item.sortOrder, 10)) ? 0 : parseInt(item.sortOrder, 10);
+        const trimmed = String(sortOrderDraft).trim();
+        let parsed;
+        if (trimmed === '') {
+            parsed = 0;
+        } else if (/^-?\d+$/.test(trimmed)) {
+            parsed = parseInt(trimmed, 10);
+        } else {
+            setSortOrderDraft(String(saved));
+            return;
+        }
+        if (parsed === saved) {
+            setSortOrderDraft(String(saved));
+            return;
+        }
+        onInlineSortOrderCommit?.(item, parsed);
+    };
+
+    const handleSortOrderKeyDown = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            const saved = Number.isNaN(parseInt(item.sortOrder, 10)) ? 0 : parseInt(item.sortOrder, 10);
+            setSortOrderDraft(String(saved));
+            e.currentTarget.blur();
+        }
+    };
+
     return (
-        <tr
-            className={`clickable-row ${isSelected ? 'selected-row' : ''}`}
-            onClick={() => openEditModal(item)}
-        >
+        <tr className={isSelected ? 'selected-row' : undefined}>
             <td className="checkbox-cell" onClick={(e) => e.stopPropagation()}>
                 <input
                     type="checkbox"
@@ -90,6 +126,22 @@ const ItemTableRow = ({
                         aria-label={`Цена ${item.name}`}
                     />
                     <span className="currency-label">BYN</span>
+                </div>
+            </td>
+            <td onClick={(e) => e.stopPropagation()}>
+                <div className="index-input-wrapper">
+                    <input
+                        type="number"
+                        step="1"
+                        className="quick-index-input"
+                        value={sortOrderDraft}
+                        onChange={(e) => setSortOrderDraft(e.target.value)}
+                        onBlur={commitSortOrder}
+                        onKeyDown={handleSortOrderKeyDown}
+                        placeholder="0"
+                        title="Чем меньше число, тем выше товар"
+                        aria-label={`Индекс сортировки ${item.name}`}
+                    />
                 </div>
             </td>
             <td onClick={(e) => e.stopPropagation()}>

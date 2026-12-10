@@ -25,7 +25,7 @@ import ItemBulkPriceModal from './components/itemBulkPriceModal/ItemBulkPriceMod
 import ItemQuickAddModal from './components/itemQuickAddModal/ItemQuickAddModal';
 import Loader from '../../../components/loader/Loader';
 import { generateUniqueAlias, generateProductSeo } from '../shared/utils/seoGenerator';
-import { toSortNumber, compareByName } from '../../../utils/defaultSort';
+import { toSortNumber, compareByName, compareItemsAdminDefault, compareItemsDefault } from '../../../utils/defaultSort';
 import { useMinimizableModal } from '../shared/context/AdminMinimizedModalsContext';
 import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
 import { useAdminShell } from '../shared/context/AdminShellContext';
@@ -49,6 +49,7 @@ const serializeFormSnapshot = (data) => JSON.stringify({
     videoUrl: data.videoUrl || '',
     isExist: Boolean(data.isExist),
     isShowed: Boolean(data.isShowed),
+    sortOrder: String(data.sortOrder ?? 0),
     specifications: data.specifications || {},
     images: (data.images || []).map((img) => (img?.file ? img.id : img?.url))
 });
@@ -204,7 +205,8 @@ const ItemTable = () => {
             result = [...result].sort((a, b) => {
                 if (sortConfig.key === 'price') {
                     const diff = (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
-                    return sortConfig.direction === 'ascending' ? diff : -diff;
+                    if (diff !== 0) return sortConfig.direction === 'ascending' ? diff : -diff;
+                    return compareItemsDefault(a, b);
                 }
 
                 if (sortConfig.key === 'sortOrder') {
@@ -213,28 +215,30 @@ const ItemTable = () => {
                     return compareByName(a, b);
                 }
 
+                if (sortConfig.key === 'kategoryId' || sortConfig.key === 'categoryId') {
+                    const aCatId = a.categoryId || a.kategoryId || 0;
+                    const bCatId = b.categoryId || b.kategoryId || 0;
+                    const diff = compareRu(getCategoryName(aCatId), getCategoryName(bCatId));
+                    if (diff !== 0) return sortConfig.direction === 'ascending' ? diff : -diff;
+                    const idDiff = Number(aCatId) - Number(bCatId);
+                    if (idDiff !== 0) return sortConfig.direction === 'ascending' ? idDiff : -idDiff;
+                    return compareItemsDefault(a, b);
+                }
+
                 let aValue = a[sortConfig.key];
                 let bValue = b[sortConfig.key];
 
                 if (sortConfig.key === 'mainKategoryId') {
                     aValue = getMainCategoryName(a.mainKategoryId);
                     bValue = getMainCategoryName(b.mainKategoryId);
-                } else if (sortConfig.key === 'kategoryId' || sortConfig.key === 'categoryId') {
-                    aValue = getCategoryName(a.categoryId || a.kategoryId);
-                    bValue = getCategoryName(b.categoryId || b.kategoryId);
                 }
 
                 const diff = compareRu(aValue, bValue);
-                return sortConfig.direction === 'ascending' ? diff : -diff;
+                if (diff !== 0) return sortConfig.direction === 'ascending' ? diff : -diff;
+                return compareItemsDefault(a, b);
             });
         } else {
-            result = [...result].sort((a, b) => {
-                const catDiff = compareRu(getCategoryName(a.categoryId || a.kategoryId), getCategoryName(b.categoryId || b.kategoryId));
-                if (catDiff !== 0) return catDiff;
-                const orderDiff = savedOrder(a) - savedOrder(b);
-                if (orderDiff !== 0) return orderDiff;
-                return compareByName(a, b);
-            });
+            result = [...result].sort((a, b) => compareItemsAdminDefault(a, b, getCategoryName));
         }
 
         setFilteredItems(result);
@@ -307,11 +311,13 @@ const ItemTable = () => {
     };
 
     const requestSort = (key) => {
-        let direction = 'ascending';
-        if (sortConfig.key === key && sortConfig.direction === 'ascending') {
-            direction = 'descending';
+        if (sortConfig.key !== key) {
+            setSortConfig({ key, direction: 'ascending' });
+        } else if (sortConfig.direction === 'ascending') {
+            setSortConfig({ key, direction: 'descending' });
+        } else {
+            setSortConfig({ key: null, direction: 'ascending' });
         }
-        setSortConfig({ key, direction });
     };
 
     const getSortIndicator = (key) => {
@@ -361,6 +367,25 @@ const ItemTable = () => {
             console.error(error);
             setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, price: prevPrice } : i)));
             showToast({ message: 'Не удалось обновить цену', type: 'error' });
+        }
+    };
+
+    const handleInlineSortOrderCommit = async (item, nextSortOrder) => {
+        const prevValue = toSortNumber(item.sortOrder);
+        const parsed = parseInt(nextSortOrder, 10);
+        const safeNext = Number.isNaN(parsed) ? 0 : parsed;
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, sortOrder: safeNext } : i)));
+
+        try {
+            const fd = new FormData();
+            fd.append('sortOrder', String(safeNext));
+            const res = await updateItemById(item.id, fd);
+            if (!res) throw new Error('Update failed');
+            showToast({ message: `Индекс обновлён: ${safeNext}`, type: 'success', duration: 2200 });
+        } catch (error) {
+            console.error(error);
+            setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, sortOrder: prevValue } : i)));
+            showToast({ message: 'Не удалось обновить индекс', type: 'error' });
         }
     };
 
@@ -907,6 +932,8 @@ const ItemTable = () => {
         myFormData.append('specificationsJSONB', JSON.stringify(formData.specifications));
         myFormData.append('isExist', formData.isExist);
         myFormData.append('isShowed', formData.isShowed);
+        const rawSort = formData.sortOrder;
+        myFormData.append('sortOrder', rawSort === '' || rawSort === undefined || rawSort === null ? '0' : String(rawSort));
     };
 
     const updateFilterAttributeValues = async (newSpecifications) => {
@@ -1103,6 +1130,7 @@ const ItemTable = () => {
         { label: 'Фото', width: '74px' },
         { label: 'Название и артикул', sortKey: 'name' },
         { label: 'Цена', sortKey: 'price', width: '150px' },
+        { label: 'Индекс', sortKey: 'sortOrder', width: '96px', title: 'Чем меньше число, тем выше товар. При совпадении — по названию' },
         { label: 'Наличие', width: '96px' },
         { label: 'Показан', width: '96px' },
         { label: 'Действия', align: 'right', width: '124px' }
@@ -1258,6 +1286,7 @@ const ItemTable = () => {
                         getCategoryName={getCategoryName}
                         onInlineToggle={handleInlineToggle}
                         onInlinePriceCommit={handleInlinePriceCommit}
+                        onInlineSortOrderCommit={handleInlineSortOrderCommit}
                         openEditModal={openEditModal}
                         openDuplicateModal={openDuplicateModal}
                         handleDelete={handleDelete}

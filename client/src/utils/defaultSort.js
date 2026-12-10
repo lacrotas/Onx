@@ -23,6 +23,34 @@ export const compareByOrderField = (field) => (a, b) => {
 // Товары: поле sortOrder
 export const compareItemsDefault = compareByOrderField('sortOrder');
 
+// Товары на витрине по умолчанию: сначала в наличии, затем по sortOrder (меньше — выше), затем по названию
+export const compareItemsStorefrontDefault = (a, b) => {
+    const aExist = Boolean(a?.isExist);
+    const bExist = Boolean(b?.isExist);
+    if (aExist !== bExist) {
+        return bExist ? 1 : -1;
+    }
+    return compareItemsDefault(a, b);
+};
+
+// Товары в админке по умолчанию: сначала категория (А→Я), затем sortOrder (меньше — выше), затем по названию
+export const compareItemsAdminDefault = (a, b, getCategoryName = () => '') => {
+    const aCatId = a?.categoryId || a?.kategoryId || 0;
+    const bCatId = b?.categoryId || b?.kategoryId || 0;
+    const aCatName = String(getCategoryName(aCatId) ?? '').trim();
+    const bCatName = String(getCategoryName(bCatId) ?? '').trim();
+    const catDiff = aCatName.localeCompare(bCatName, 'ru', {
+        numeric: true,
+        sensitivity: 'base',
+    });
+    if (catDiff !== 0) return catDiff;
+
+    const catIdDiff = Number(aCatId) - Number(bCatId);
+    if (catIdDiff !== 0) return catIdDiff;
+
+    return compareItemsDefault(a, b);
+};
+
 // Подкатегории: поле categoryIndex
 export const compareSubcategoriesDefault = compareByOrderField('categoryIndex');
 

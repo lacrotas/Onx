@@ -87,6 +87,18 @@
                 }
             }
 
+            &.form-group-sort-order {
+                flex: 0 0 170px;
+
+                .form-input {
+                    @include tabular-nums;
+                }
+
+                @media (max-width: 768px) {
+                    flex: 1;
+                }
+            }
+
             &.full-width {
                 flex: none;
                 width: 100%;

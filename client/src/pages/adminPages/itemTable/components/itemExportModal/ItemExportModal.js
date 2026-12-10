@@ -11,6 +11,7 @@ import {
     FiChevronRight,
     FiCheck
 } from 'react-icons/fi';
+import { toSortNumber, compareItemsAdminDefault } from '../../../../../utils/defaultSort';
 import './ItemExportModal.scss';
 
 // Все доступные поля для выгрузки в Excel
@@ -21,6 +22,7 @@ const EXPORT_COLUMNS = [
     { key: 'mainCategory', label: 'Главная категория', defaultChecked: true },
     { key: 'subCategory', label: 'Подкатегория', defaultChecked: true },
     { key: 'price', label: 'Цена (BYN)', defaultChecked: true, highlight: true },
+    { key: 'sortOrder', label: 'Индекс сортировки', defaultChecked: true, highlight: true },
     { key: 'isExist', label: 'В наличии', defaultChecked: true, highlight: true },
     { key: 'isShowed', label: 'Отображается на сайте', defaultChecked: true, highlight: true },
     { key: 'productUrl', label: 'Ссылка на товар', defaultChecked: true },
@@ -35,7 +37,7 @@ const EXPORT_COLUMNS = [
     { key: 'updatedAt', label: 'Дата обновления', defaultChecked: false },
 ];
 
-const BASIC_FIELD_KEYS = ['id', 'barcode', 'name', 'mainCategory', 'subCategory', 'price', 'isExist', 'isShowed'];
+const BASIC_FIELD_KEYS = ['id', 'barcode', 'name', 'mainCategory', 'subCategory', 'price', 'sortOrder', 'isExist', 'isShowed'];
 
 const ItemExportModal = ({
     isOpen,
@@ -138,7 +140,11 @@ const ItemExportModal = ({
             list = list.filter(item => item.isShowed);
         }
 
-        return list;
+        const catNameMap = new Map();
+        allCategories.forEach(c => catNameMap.set(String(c.id), (c.name || '').trim()));
+        const getCatName = (catId) => catNameMap.get(String(catId)) || '';
+
+        return [...list].sort((a, b) => compareItemsAdminDefault(a, b, getCatName));
     }, [items, selectedCategoryIds, allCategories, onlyInStock, onlyShowed]);
 
     if (!isOpen) return null;
@@ -303,6 +309,7 @@ const ItemExportModal = ({
                 if (selectedFields.has('mainCategory')) rowObj['Главная категория'] = mainCategoryName;
                 if (selectedFields.has('subCategory')) rowObj['Подкатегория'] = subCategoryName;
                 if (selectedFields.has('price')) rowObj['Цена (BYN)'] = parseFloat(item.price) || 0;
+                if (selectedFields.has('sortOrder')) rowObj['Индекс сортировки'] = toSortNumber(item.sortOrder);
                 if (selectedFields.has('isExist')) rowObj['В наличии'] = item.isExist ? 'Да' : 'Нет';
                 if (selectedFields.has('isShowed')) rowObj['Отображается на сайте'] = item.isShowed ? 'Да' : 'Нет';
                 if (selectedFields.has('productUrl')) rowObj['Ссылка на товар'] = productUrl;

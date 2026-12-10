@@ -162,7 +162,9 @@ async function syncCategoryAttributes(categoryId, specsList = []) {
 class itemController {
 
     async getAllItems(req, res) {
-        const items = await Item.findAll();
+        const items = await Item.findAll({
+            order: [['sortOrder', 'ASC'], ['name', 'ASC']]
+        });
         return res.json(items);
     }
 
@@ -175,7 +177,8 @@ class itemController {
                     name: {
                         [Op.iLike]: `%${substring}%`
                     }
-                }
+                },
+                order: [['sortOrder', 'ASC'], ['name', 'ASC']]
             });
 
             if (!items || items.length === 0) {
@@ -265,7 +268,10 @@ class itemController {
     }
     async getAllItemsByCategoryId(req, res) {
         const { id } = req.params;
-        const items = await Item.findAll({ where: { categoryId: id } });
+        const items = await Item.findAll({
+            where: { categoryId: id },
+            order: [['sortOrder', 'ASC'], ['name', 'ASC']]
+        });
 
         if (!items) {
             return res.status(404).json({ message: "Товары не найдены" });

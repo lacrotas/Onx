@@ -12,6 +12,7 @@ import {
 import { bulkUpdateItems } from '../../../../../http/itemApi';
 import { isFileDragEvent } from '../../utils/imageDropUtils';
 import { parseBooleanValue } from '../../utils/productImportHelpers';
+import { toSortNumber } from '../../../../../utils/defaultSort';
 import './ItemImportModal.scss';
 
 const findValueByKeys = (row, possibleKeys) => {
@@ -46,6 +47,7 @@ const ItemImportModal = ({
     const [updateVisibility, setUpdateVisibility] = useState(true);
     const [updatePrice, setUpdatePrice] = useState(true);
     const [updateBarcode, setUpdateBarcode] = useState(true);
+    const [updateSortOrder, setUpdateSortOrder] = useState(true);
 
     // Статистика и сопоставление
     const [diffResults, setDiffResults] = useState(null);
@@ -57,9 +59,10 @@ const ItemImportModal = ({
             if (updateStock && changes.isExist) return true;
             if (updateVisibility && changes.isShowed) return true;
             if (updateBarcode && changes.barcode) return true;
+            if (updateSortOrder && changes.sortOrder) return true;
             return false;
         }).length;
-    }, [diffResults, updatePrice, updateStock, updateVisibility, updateBarcode]);
+    }, [diffResults, updatePrice, updateStock, updateVisibility, updateBarcode, updateSortOrder]);
 
     if (!isOpen) return null;
 
@@ -78,6 +81,7 @@ const ItemImportModal = ({
                 'Артикул': '4810123456789',
                 'Название (для справки)': 'Офисное кресло Comfort',
                 'Цена (BYN)': 250,
+                'Индекс сортировки': 1,
                 'В наличии (Да/Нет)': 'Да',
                 'Отображается на сайте (Да/Нет)': 'Да'
             },
@@ -86,6 +90,7 @@ const ItemImportModal = ({
                 'Артикул': '4810987654321',
                 'Название (для справки)': 'Компьютерный стол Matrix',
                 'Цена (BYN)': 340,
+                'Индекс сортировки': 2,
                 'В наличии (Да/Нет)': 'Нет',
                 'Отображается на сайте (Да/Нет)': 'Да'
             }
@@ -97,6 +102,7 @@ const ItemImportModal = ({
             { wch: 22 },
             { wch: 40 },
             { wch: 15 },
+            { wch: 20 },
             { wch: 22 },
             { wch: 30 }
         ];
@@ -175,6 +181,7 @@ const ItemImportModal = ({
             const rawBarcode = findValueByKeys(row, ['артикул', 'арт', 'article', 'артикул товара', 'штрихкод', 'штрих-код', 'штрих код', 'barcode', 'штрихкод товара']);
             const rawName = findValueByKeys(row, ['название', 'наименование', 'name', 'название товара', 'товар']);
             const rawPrice = findValueByKeys(row, ['цена', 'цена byn', 'price', 'стоимость', 'цена (byn)']);
+            const rawSortOrder = findValueByKeys(row, ['индекс сортировки', 'индекс', 'порядок сортировки', 'порядок', 'sortorder', 'sort_order']);
             const rawStock = findValueByKeys(row, ['в наличии', 'наличие', 'в наличии (да/нет)', 'isexist', 'статус наличия']);
             const rawShowed = findValueByKeys(row, ['отображается на сайте', 'отображается', 'видимость', 'isshowed', 'показывать']);
 
@@ -258,6 +265,18 @@ const ItemImportModal = ({
                 }
             }
 
+            if (rawSortOrder !== null && String(rawSortOrder).trim() !== '') {
+                const sortStr = String(rawSortOrder).trim();
+                if (/^-?\d+$/.test(sortStr)) {
+                    const newSortNum = parseInt(sortStr, 10);
+                    const currentSortNum = toSortNumber(foundItem.sortOrder);
+                    if (newSortNum !== currentSortNum) {
+                        changes.sortOrder = { from: currentSortNum, to: newSortNum };
+                        hasAnyChange = true;
+                    }
+                }
+            }
+
             matchedItems.push({
                 item: foundItem,
                 matchType: 'ID',
@@ -295,6 +314,10 @@ const ItemImportModal = ({
             }
             if (updateBarcode && changes.barcode) {
                 itemUpdate.barcode = changes.barcode.to;
+                needsUpdate = true;
+            }
+            if (updateSortOrder && changes.sortOrder) {
+                itemUpdate.sortOrder = changes.sortOrder.to;
                 needsUpdate = true;
             }
 
@@ -487,6 +510,15 @@ const ItemImportModal = ({
                                         />
                                         <span>Артикул</span>
                                     </label>
+
+                                    <label className={`option-pill ${updateSortOrder ? 'active' : ''}`}>
+                                        <input
+                                            type="checkbox"
+                                            checked={updateSortOrder}
+                                            onChange={(e) => setUpdateSortOrder(e.target.checked)}
+                                        />
+                                        <span>Индекс сортировки</span>
+                                    </label>
                                 </div>
                             </div>
 
@@ -500,6 +532,7 @@ const ItemImportModal = ({
                                             {updateStock && <th>В наличии</th>}
                                             {updateVisibility && <th>Видимость</th>}
                                             {updateBarcode && <th>Артикул</th>}
+                                            {updateSortOrder && <th>Индекс</th>}
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -580,6 +613,20 @@ const ItemImportModal = ({
                                                             </div>
                                                         ) : (
                                                             <span className="val-no-change">{item.barcode || '—'}</span>
+                                                        )}
+                                                    </td>
+                                                )}
+
+                                                {updateSortOrder && (
+                                                    <td>
+                                                        {changes.sortOrder ? (
+                                                            <div className="change-badge">
+                                                                <span className="val-old">{changes.sortOrder.from}</span>
+                                                                <span className="arrow">➔</span>
+                                                                <span className="val-new">{changes.sortOrder.to}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="val-no-change">{toSortNumber(item.sortOrder)}</span>
                                                         )}
                                                     </td>
                                                 )}

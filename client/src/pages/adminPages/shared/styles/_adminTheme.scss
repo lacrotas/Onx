@@ -266,19 +266,33 @@ $admin-transition-smooth: transform 0.28s #{$admin-ease}, opacity 0.24s #{$admin
 }
 
 @mixin scrollbar-custom {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.24) transparent;
+    -ms-overflow-style: auto;
+
     &::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
+        display: block;
+        width: 8px;
+        height: 8px;
     }
     &::-webkit-scrollbar-track {
-        background: transparent;
+        background: rgba(0, 0, 0, 0.03);
+        border-radius: 999px;
     }
     &::-webkit-scrollbar-thumb {
-        background: rgba(0, 0, 0, 0.14);
+        background: rgba(0, 0, 0, 0.22);
         border-radius: 999px;
+        border: 2px solid transparent;
+        background-clip: padding-box;
+
         &:hover {
-            background: rgba(0, 0, 0, 0.24);
+            background: rgba(0, 0, 0, 0.38);
+            border: 2px solid transparent;
+            background-clip: padding-box;
         }
+    }
+    &::-webkit-scrollbar-corner {
+        background: transparent;
     }
 }
 
@@ -333,6 +347,15 @@ $admin-transition-smooth: transform 0.28s #{$admin-ease}, opacity 0.24s #{$admin
         color: $admin-text-main;
         padding: 8px 12px;
     }
+}
+
+.admin-root-layout,
+.admin-root-layout *,
+.admin-modal-overlay,
+.admin-modal-overlay *,
+.quick-add-fullscreen,
+.quick-add-fullscreen * {
+    @include scrollbar-custom;
 }
 
 .admin-root-layout,

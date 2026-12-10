@@ -3,20 +3,21 @@
 .admin-root-layout {
     width: 100%;
     display: flex;
-    min-height: 100vh;
+    height: 100vh;
     background: $admin-bg;
     color: $admin-text-main;
     font-family: var(--admin-font-main);
     font-size: var(--admin-fs-body, 16px);
     position: relative;
-    overflow-x: hidden;
+    overflow: hidden;
 
     .admin-main-viewport {
         flex: 1;
         min-width: 0;
         background: $admin-bg;
-        min-height: 100vh;
+        height: 100vh;
         overflow-y: auto;
+        overflow-x: hidden;
         @include scrollbar-custom;
 
         .admin-tab-pane {

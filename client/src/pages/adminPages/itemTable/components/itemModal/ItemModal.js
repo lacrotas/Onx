@@ -126,6 +126,21 @@ const ItemModal = ({
                                     className="form-input"
                                 />
                             </div>
+                            <div className="form-group form-group-sort-order">
+                                <label title="Чем меньше число, тем выше товар. При одинаковом индексе — по названию">
+                                    Индекс сортировки
+                                </label>
+                                <input
+                                    type="number"
+                                    step="1"
+                                    name="sortOrder"
+                                    value={formData.sortOrder ?? ''}
+                                    onChange={handleInputChange}
+                                    placeholder="0"
+                                    title="Чем меньше число, тем выше товар. При одинаковом индексе — по названию"
+                                    className="form-input"
+                                />
+                            </div>
                         </div>
 
                         <div className="form-row checkbox-row">

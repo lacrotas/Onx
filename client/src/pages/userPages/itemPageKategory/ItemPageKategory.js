@@ -140,17 +140,23 @@ const ItemPageKategory = () => {
         const sortedItems = [...itemsToSort];
 
         return sortedItems.sort((a, b) => {
-            if (a.isExist !== b.isExist) {
-                return b.isExist ? 1 : -1;
+            const aExist = Boolean(a.isExist);
+            const bExist = Boolean(b.isExist);
+            if (aExist !== bExist) {
+                return bExist ? 1 : -1;
             }
 
+            let diff = 0;
             switch (sortOption) {
                 case 'price-asc':
-                    return parseFloat(a.price) - parseFloat(b.price);
+                    diff = (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
+                    return diff !== 0 ? diff : compareItemsDefault(a, b);
                 case 'price-desc':
-                    return parseFloat(b.price) - parseFloat(a.price);
+                    diff = (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0);
+                    return diff !== 0 ? diff : compareItemsDefault(a, b);
                 case 'rating':
-                    return (b.rating || 0) - (a.rating || 0);
+                    diff = (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
+                    return diff !== 0 ? diff : compareItemsDefault(a, b);
                 default:
                     // По умолчанию: ручной порядок (sortOrder, меньше — выше), затем по названию
                     return compareItemsDefault(a, b);

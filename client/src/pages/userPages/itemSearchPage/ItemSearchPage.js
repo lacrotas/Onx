@@ -9,6 +9,7 @@ import ItemCard from '../itemPageKategory/itemCard/ItemCard';
 import AddToCart from '../../../customUI/addToCartButton/AddToCartButton';
 import { ItemCardSkeleton } from '../../../components/skeletons';
 import { FiSearch, FiPackage } from 'react-icons/fi';
+import { compareItemsStorefrontDefault } from '../../../utils/defaultSort';
 import "./ItemSearchPage.scss";
 
 function getSearchParam(search, param) {
@@ -34,7 +35,8 @@ const ItemSearchPage = () => {
             setError(null);
             try {
                 const data = await fetchAllItemByName(query.trim());
-                setItems(Array.isArray(data) ? data : []);
+                const sorted = Array.isArray(data) ? [...data].sort(compareItemsStorefrontDefault) : [];
+                setItems(sorted);
             } catch (err) {
                 console.error("Ошибка поиска:", err);
                 setError("Не удалось загрузить результаты поиска");
