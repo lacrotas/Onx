@@ -1,93 +1,75 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useHistory } from 'react-router-dom';
-import { AdminSidebar } from "./shared/components/AdminSidebar";
-import AdminSummary from "./summary/AdminSummary";
-import "./MainAdminPage.scss";
-import MainCategoryTable from "./mainCategoryTable/MainCategoryTable";
-import CategoryTable from "./сategoryTable/CategoryTable";
-import FilterTable from "./filterTable/FilterTable";
-import ItemTable from "./itemTable/ItemTable";
-import ItemGroupTable from "./itemGroupTable/ItemGroupTable";
-import QuestionTable from "./qwestionTable/QuestionTable";
-import SliderTable from "./sliderTable/SliderTable";
+import { AdminSidebar } from './shared/components/AdminSidebar';
+import AdminSummary from './summary/AdminSummary';
+import './MainAdminPage.scss';
+import CategoriesSection from './сategoryTable/CategoriesSection';
+import FilterTable from './filterTable/FilterTable';
+import ItemTable from './itemTable/ItemTable';
+import ItemGroupTable from './itemGroupTable/ItemGroupTable';
+import QuestionTable from './qwestionTable/QuestionTable';
+import SliderTable from './sliderTable/SliderTable';
 import ReviewTable from './reviewTable/ReviewTable';
 import OrderTable from './orderTable/OrderTable';
+import { AdminMinimizedModalsProvider, useAdminMinimizedModalsContext } from './shared/context/AdminMinimizedModalsContext';
+import { AdminFeedbackProvider } from './shared/context/AdminFeedbackContext';
+import { AdminShellProvider, useAdminShell } from './shared/context/AdminShellContext';
+import { MinimizedModalsDock } from './shared/components/MinimizedModalsDock';
 
-function MainAdminPage() {
-    const { tab } = useParams();
-    const history = useHistory();
+const KEEP_ALIVE_SECTIONS = [
+    { id: 'products', Component: ItemTable, modalSectionIds: ['products'] },
+    { id: 'categories', Component: CategoriesSection, modalSectionIds: ['categories', 'mainCategories'] },
+    { id: 'filters', Component: FilterTable, modalSectionIds: ['filters'] },
+    { id: 'itemGroup', Component: ItemGroupTable, modalSectionIds: ['itemGroup'] },
+    { id: 'sliders', Component: SliderTable, modalSectionIds: ['sliders'] }
+];
 
-    // Состояние сворачивания бокового меню
+const KEEP_ALIVE_IDS = new Set(KEEP_ALIVE_SECTIONS.map((s) => s.id));
+
+function normalizeTabId(rawTab) {
+    if (!rawTab) return 'summary';
+    if (rawTab === 'mainCategories') return 'categories';
+    if (rawTab === 'questions') return 'qwestion';
+    return rawTab;
+}
+
+function MainAdminLayout({ rawTab, onSyncTab }) {
+    const { activeSectionsWithModals, setPortalTarget } = useAdminMinimizedModalsContext();
+    const { navigateTo } = useAdminShell();
+
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
         const saved = localStorage.getItem('adminSidebarCollapsed');
         return saved !== null ? JSON.parse(saved) : false;
     });
 
-    // Определение активного компонента: приоритет у URL параметра, затем localStorage, затем 'summary'
-    const [activeComponent, setActiveComponent] = useState(() => {
-        if (tab) return tab;
-        const saved = localStorage.getItem('adminActiveComponent');
-        return saved || 'summary';
-    });
+    const activeComponent = normalizeTabId(rawTab);
 
-    // Синхронизация при изменении URL параметра
-    useEffect(() => {
-        if (tab && tab !== activeComponent) {
-            setActiveComponent(tab);
-            localStorage.setItem('adminActiveComponent', tab);
-        } else if (!tab) {
-            // Если зашли просто на /admin — перенаправляем на сохраненный таб или summary
-            const target = localStorage.getItem('adminActiveComponent') || 'summary';
-            history.replace(`/admin/${target}`);
-        }
-    }, [tab]);
-
-    // Сохранение состояния сворачивания сайдбара
     useEffect(() => {
         localStorage.setItem('adminSidebarCollapsed', JSON.stringify(isSidebarCollapsed));
     }, [isSidebarCollapsed]);
 
     const handleToggleCollapse = () => {
-        setIsSidebarCollapsed(prev => !prev);
+        setIsSidebarCollapsed((prev) => !prev);
     };
 
-    const handleMenuClick = (componentId) => {
-        setActiveComponent(componentId);
-        localStorage.setItem('adminActiveComponent', componentId);
-    };
+    const handleMenuClick = useCallback((componentId) => {
+        onSyncTab(componentId);
+    }, [onSyncTab]);
 
-    // Рендер активной вкладки
-    const renderActiveComponent = () => {
+    const renderNonKeepAliveComponent = () => {
+        if (KEEP_ALIVE_IDS.has(activeComponent)) return null;
+
         switch (activeComponent) {
             case 'summary':
-                return <AdminSummary onNavigate={(t) => {
-                    handleMenuClick(t);
-                    history.push(`/admin/${t}`);
-                }} />;
-            case 'products':
-                return <ItemTable />;
-            case 'mainCategories':
-                return <MainCategoryTable />;
-            case 'categories':
-                return <CategoryTable />;
-            case 'filters':
-                return <FilterTable />;
-            case 'itemGroup':
-                return <ItemGroupTable />;
+                return <AdminSummary onNavigate={(t, payload) => navigateTo(t, payload)} />;
             case 'qwestion':
-            case 'questions':
                 return <QuestionTable />;
-            case 'sliders':
-                return <SliderTable />;
             case 'orders':
                 return <OrderTable />;
             case 'reviews':
                 return <ReviewTable />;
             default:
-                return <AdminSummary onNavigate={(t) => {
-                    handleMenuClick(t);
-                    history.push(`/admin/${t}`);
-                }} />;
+                return <AdminSummary onNavigate={(t, payload) => navigateTo(t, payload)} />;
         }
     };
 
@@ -100,9 +82,73 @@ function MainAdminPage() {
                 onToggleCollapse={handleToggleCollapse}
             />
             <main className="admin-main-viewport">
-                {renderActiveComponent()}
+                {KEEP_ALIVE_SECTIONS.map(({ id, Component, modalSectionIds }) => {
+                    const isActive = activeComponent === id;
+                    const hasMinimized = modalSectionIds.some((secId) => activeSectionsWithModals.has(secId));
+                    const shouldStayMounted = isActive || hasMinimized;
+                    if (!shouldStayMounted) return null;
+
+                    return (
+                        <div
+                            key={id}
+                            className={isActive ? 'admin-tab-pane' : 'admin-tab-pane admin-tab-pane--hidden'}
+                            aria-hidden={!isActive}
+                        >
+                            {id === 'categories' ? (
+                                <Component requestedMainTab={rawTab === 'mainCategories'} />
+                            ) : (
+                                <Component />
+                            )}
+                        </div>
+                    );
+                })}
+                {renderNonKeepAliveComponent()}
             </main>
+            <MinimizedModalsDock />
+            <div id="admin-modal-portal-root" ref={setPortalTarget} />
         </div>
+    );
+}
+
+function MainAdminPage() {
+    const { tab } = useParams();
+    const history = useHistory();
+
+    const [currentTab, setCurrentTab] = useState(() => {
+        if (tab) return tab;
+        return localStorage.getItem('adminActiveComponent') || 'summary';
+    });
+
+    useEffect(() => {
+        if (tab) {
+            setCurrentTab(tab);
+            localStorage.setItem('adminActiveComponent', tab);
+        } else {
+            const target = localStorage.getItem('adminActiveComponent') || 'summary';
+            history.replace(`/admin/${target}`);
+        }
+    }, [tab, history]);
+
+    const handleNavigateRoute = useCallback((nextTab) => {
+        setCurrentTab(nextTab);
+        localStorage.setItem('adminActiveComponent', nextTab);
+        history.push(`/admin/${nextTab}`);
+    }, [history]);
+
+    return (
+        <AdminFeedbackProvider>
+            <AdminMinimizedModalsProvider>
+                <AdminShellProvider onNavigateRoute={handleNavigateRoute}>
+                    <MainAdminLayout
+                        rawTab={currentTab}
+                        onSyncTab={(nextTab) => {
+                            setCurrentTab(nextTab);
+                            localStorage.setItem('adminActiveComponent', nextTab);
+                        }}
+                    />
+                </AdminShellProvider>
+            </AdminMinimizedModalsProvider>
+        </AdminFeedbackProvider>
     );
 }
 

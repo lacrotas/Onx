@@ -1,32 +1,37 @@
 import React from 'react';
+import { FiEdit2, FiTrash2 } from 'react-icons/fi';
 
 const ItemGroupTableRow = ({ group, onEdit, onDelete }) => {
-    // group.itemInfo теперь массив: [{name, image}, {name, image}, ...]
     const itemsInfo = Array.isArray(group.itemInfo) ? group.itemInfo : [];
     const firstItem = itemsInfo[0];
 
     return (
-        <tr>
+        <tr className="clickable-row" onClick={() => onEdit(group)}>
             <td>
                 <div className="table-img-box" style={{ position: 'relative' }}>
                     {firstItem?.image ? (
                         <>
-                            <img 
-                                src={`${process.env.REACT_APP_API_URL}static/images/${firstItem.image}`} 
-                                alt="" 
+                            <img
+                                src={`${process.env.REACT_APP_API_URL}static/images/${firstItem.image}`}
+                                alt={group.name || ''}
                             />
                             {itemsInfo.length > 1 && (
-                                <div className="my_p_small" style={{
-                                    position: 'absolute',
-                                    bottom: 0,
-                                    right: 0,
-                                    background: 'rgba(0,0,0,0.6)',
-                                    color: '#fff',
-                                    padding: '2px 4px',
-                                    borderRadius: '4px'
-                                }}>
+                                <span
+                                    style={{
+                                        position: 'absolute',
+                                        bottom: 2,
+                                        right: 2,
+                                        background: 'rgba(29, 29, 31, 0.72)',
+                                        color: '#ffffff',
+                                        fontSize: '11px',
+                                        fontWeight: 600,
+                                        padding: '1px 5px',
+                                        borderRadius: '4px',
+                                        lineHeight: 1.3
+                                    }}
+                                >
                                     +{itemsInfo.length - 1}
-                                </div>
+                                </span>
                             )}
                         </>
                     ) : (
@@ -35,16 +40,36 @@ const ItemGroupTableRow = ({ group, onEdit, onDelete }) => {
                 </div>
             </td>
             <td>
-                <div style={{ fontWeight: 600, fontSize: 'var(--admin-table-title-fs, 17.5px)', color: 'var(--admin-text-main)' }}>{group.name}</div>
-                <div style={{ opacity: 0.7, fontSize: '13.5px', marginTop: '4px' }}>
-                    {itemsInfo.map(i => i.name).join(', ')}
+                <div style={{ fontWeight: 500, color: 'var(--admin-text-main)' }}>
+                    {group.name}
                 </div>
+                {itemsInfo.length > 0 && (
+                    <div style={{ color: 'var(--admin-text-muted)', fontSize: '12.5px', marginTop: '2px' }}>
+                        {itemsInfo.map((i) => i.name).join(', ')}
+                    </div>
+                )}
             </td>
-            <td>{group.itemIds?.length || 0} шт.</td>
-            <td>
-                <div className="action-buttons">
-                    <button type="button" className="edit-btn" onClick={() => onEdit(group)}>✏️ Ред.</button>
-                    <button type="button" className="delete-btn" onClick={() => onDelete(group.id)}>🗑️ Удал.</button>
+            <td className="tabular-cell">{group.itemIds?.length || 0} шт.</td>
+            <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                <div className="action-buttons-group">
+                    <button
+                        type="button"
+                        className="btn-action edit"
+                        onClick={() => onEdit(group)}
+                        title="Редактировать"
+                        aria-label={`Редактировать ${group.name}`}
+                    >
+                        <FiEdit2 />
+                    </button>
+                    <button
+                        type="button"
+                        className="btn-action delete"
+                        onClick={() => onDelete(group.id)}
+                        title="Удалить"
+                        aria-label={`Удалить ${group.name}`}
+                    >
+                        <FiTrash2 />
+                    </button>
                 </div>
             </td>
         </tr>

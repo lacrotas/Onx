@@ -1,0 +1,39 @@
+@import '../styles/adminTheme';
+
+.modal-window-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+
+    .modal-window-btn {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: $admin-radius-sm;
+        background: transparent;
+        color: $admin-text-muted;
+        font-size: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: $admin-transition;
+
+        &:hover:not(:disabled) {
+            color: $admin-text-main;
+            background: rgba(0, 0, 0, 0.06);
+        }
+
+        &--close:hover:not(:disabled) {
+            color: $admin-danger;
+            background: $admin-danger-bg;
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    }
+}

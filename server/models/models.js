@@ -92,6 +92,8 @@ const Item = sequelize.define('item', {
     specificationsJSONB: { type: DataTypes.JSONB },
     isExist: { type: DataTypes.BOOLEAN },
     isShowed: { type: DataTypes.BOOLEAN },
+    // Ручной порядок сортировки "по умолчанию": меньше — выше, при равенстве — по названию
+    sortOrder: { type: DataTypes.INTEGER, defaultValue: 0, allowNull: false },
 })
 const ItemGroup = sequelize.define('itemGroup', {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },

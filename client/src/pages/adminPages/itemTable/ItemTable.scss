@@ -3,230 +3,222 @@
 .admin-item-editor {
     background: transparent;
     width: 100%;
-}
 
-.table-header-extra-buttons {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    .status-segmented {
+        @include apple-segmented-control;
 
-    .btn-export-excel {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        height: var(--admin-btn-height, 40px);
-        padding: 0 16px;
-        background: #ffffff;
-        color: #16a34a;
-        border: 1px solid rgba(22, 163, 74, 0.35);
-        border-radius: $admin-radius-md;
-        font-size: var(--admin-fs-small, 14px);
-        font-family: var(--admin-font-medium);
-        font-weight: 600;
-        cursor: pointer;
-        transition: $admin-transition;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        white-space: nowrap;
-
-        svg {
-            font-size: 16px;
-            color: #16a34a;
-        }
-
-        &:hover {
-            background: #16a34a;
-            color: #ffffff;
-            border-color: #16a34a;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
-
-            svg {
-                color: #ffffff;
-            }
+        .segmented-item {
+            @include apple-segmented-item;
         }
     }
 
-    .btn-import-excel {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        height: var(--admin-btn-height, 40px);
-        padding: 0 16px;
-        background: #ffffff;
-        color: #0284c7;
-        border: 1px solid rgba(2, 132, 199, 0.35);
-        border-radius: $admin-radius-md;
-        font-size: var(--admin-fs-small, 14px);
-        font-family: var(--admin-font-medium);
-        font-weight: 600;
-        cursor: pointer;
-        transition: $admin-transition;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        white-space: nowrap;
+    .more-actions-dropdown {
+        position: relative;
 
-        svg {
-            font-size: 16px;
-            color: #0284c7;
+        .btn-more-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: var(--admin-btn-height, 36px);
+            padding: 0 12px;
+            background: $admin-bg-card;
+            border: 1px solid $admin-border;
+            border-radius: $admin-radius-md;
+            color: $admin-text-main;
+            font-size: var(--admin-fs-small, 13px);
+            font-family: var(--admin-font-medium);
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            white-space: nowrap;
+            @include tactile-press;
+
+            &:hover,
+            &.open {
+                background: #f5f5f7;
+                border-color: $admin-border-hover;
+            }
         }
 
-        &:hover {
-            background: #0284c7;
-            color: #ffffff;
-            border-color: #0284c7;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+        .more-actions-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 268px;
+            background: #ffffff;
+            border: 1px solid $admin-border;
+            border-radius: $admin-radius-lg;
+            box-shadow: $admin-shadow-lg;
+            padding: 6px;
+            z-index: 220;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            animation: dropdownPop 0.16s #{$admin-ease};
 
-            svg {
-                color: #ffffff;
+            .more-menu-item {
+                display: flex;
+                align-items: flex-start;
+                gap: 10px;
+                width: 100%;
+                padding: 9px 10px;
+                border: none;
+                border-radius: $admin-radius-sm;
+                background: transparent;
+                text-align: left;
+                cursor: pointer;
+                transition: $admin-transition-colors;
+
+                .menu-item-icon {
+                    font-size: 16px;
+                    color: $admin-primary;
+                    margin-top: 2px;
+                    flex-shrink: 0;
+                }
+
+                .menu-item-text {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 1px;
+
+                    .item-title {
+                        font-size: var(--admin-fs-body, 14px);
+                        font-family: var(--admin-font-medium);
+                        font-weight: 500;
+                        color: $admin-text-main;
+                    }
+
+                    .item-hint {
+                        font-size: 12.5px;
+                        color: $admin-text-muted;
+                    }
+                }
+
+                &:hover {
+                    background: #f5f5f7;
+                }
             }
         }
     }
 }
 
-/* Плавающая панель массовых действий */
-.admin-bulk-toolbar {
+.admin-bulk-dock {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 900;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 12px 24px;
-    background: #1e293b;
-    border-radius: $admin-radius-md;
-    margin: 12px 32px 0 32px;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
-    color: #ffffff;
-    gap: 16px;
-    flex-wrap: wrap;
-    animation: bulkSlideDown 0.2s ease-out;
+    gap: 10px;
+    padding: 8px 12px 8px 16px;
+    @include translucent-bar;
+    border: 1px solid $admin-border;
+    border-radius: 999px;
+    box-shadow: $admin-shadow-lg;
+    max-width: calc(100vw - 32px);
+    overflow-x: auto;
+    animation: bulkDockSlideUp 0.2s #{$admin-ease};
 
-    .bulk-selection-info {
-        font-size: 14px;
-        color: #94a3b8;
+    .bulk-selection-count {
+        font-size: var(--admin-fs-small, 13px);
+        color: $admin-text-secondary;
+        white-space: nowrap;
+        @include tabular-nums;
 
         strong {
-            color: #38bdf8;
-            font-size: 15px;
+            color: $admin-primary;
+            font-weight: 600;
         }
     }
 
-    .bulk-toolbar-actions {
+    .bulk-divider {
+        width: 1px;
+        height: 20px;
+        background: $admin-border;
+        flex-shrink: 0;
+    }
+
+    .bulk-actions-row {
         display: flex;
         align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
+        gap: 6px;
+    }
 
-        .bulk-group {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(255, 255, 255, 0.08);
-            padding: 4px 8px;
-            border-radius: 8px;
+    .btn-bulk-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid $admin-border;
+        background: #ffffff;
+        color: $admin-text-main;
+        font-size: 12.5px;
+        font-family: var(--admin-font-medium);
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: $admin-transition-interactive;
+        @include tactile-press;
 
-            .bulk-group-label {
-                font-size: 12px;
-                color: #94a3b8;
-                font-weight: 500;
-                margin-right: 2px;
-            }
+        &:hover {
+            background: #f5f5f7;
+            border-color: $admin-border-hover;
         }
 
-        .btn-bulk-action {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 12px;
-            border-radius: 6px;
-            border: 1px solid transparent;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-
-            &.in-stock {
-                background: rgba(22, 163, 74, 0.25);
-                color: #4ade80;
-                border-color: rgba(74, 222, 128, 0.3);
-
-                &:hover {
-                    background: rgba(22, 163, 74, 0.45);
-                    transform: translateY(-1px);
-                }
-            }
-
-            &.out-stock {
-                background: rgba(239, 68, 68, 0.25);
-                color: #f87171;
-                border-color: rgba(248, 113, 113, 0.3);
-
-                &:hover {
-                    background: rgba(239, 68, 68, 0.45);
-                    transform: translateY(-1px);
-                }
-            }
-
-            &.show {
-                background: rgba(56, 189, 248, 0.25);
-                color: #38bdf8;
-                border-color: rgba(56, 189, 248, 0.3);
-
-                &:hover {
-                    background: rgba(56, 189, 248, 0.45);
-                    transform: translateY(-1px);
-                }
-            }
-
-            &.hide {
-                background: rgba(148, 163, 184, 0.25);
-                color: #cbd5e1;
-                border-color: rgba(148, 163, 184, 0.3);
-
-                &:hover {
-                    background: rgba(148, 163, 184, 0.45);
-                    transform: translateY(-1px);
-                }
-            }
-
-            &.price {
-                background: rgba(245, 158, 11, 0.25);
-                color: #fbbf24;
-                border-color: rgba(251, 191, 36, 0.3);
-
-                &:hover {
-                    background: rgba(245, 158, 11, 0.45);
-                    transform: translateY(-1px);
-                }
-            }
-        }
-
-        .btn-bulk-clear {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 6px 12px;
-            background: none;
-            border: 1px solid #475569;
-            border-radius: 6px;
-            font-size: 12.5px;
-            color: #94a3b8;
-            cursor: pointer;
-            transition: all 0.15s ease;
+        &.is-accent {
+            background: rgba($admin-primary, 0.1);
+            border-color: rgba($admin-primary, 0.25);
+            color: $admin-primary;
+            font-weight: 500;
 
             &:hover {
-                background: rgba(255, 255, 255, 0.1);
-                color: #ffffff;
+                background: rgba($admin-primary, 0.16);
             }
+        }
+    }
+
+    .btn-bulk-clear {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: none;
+        background: transparent;
+        color: $admin-text-muted;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: $admin-transition-colors;
+
+        &:hover {
+            background: rgba(0, 0, 0, 0.06);
+            color: $admin-text-main;
         }
     }
 }
 
-@keyframes bulkSlideDown {
+@keyframes dropdownPop {
     from {
         opacity: 0;
-        transform: translateY(-8px);
+        transform: translateY(-4px) scale(0.98);
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes bulkDockSlideUp {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
     }
 }

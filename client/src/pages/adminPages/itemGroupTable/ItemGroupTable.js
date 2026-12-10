@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { fetchAllItemGroup, postItemGroup, updateItemGroup, deleteItemGroup } from '../../../http/itemGroupApi';
 import { fetchAllItem, updateItemById } from '../../../http/itemApi';
 import { useAdminTable } from '../shared/hooks/useAdminTable';
@@ -7,16 +7,20 @@ import { AdminTable } from '../shared/components/AdminTable';
 import ItemGroupTableRow from './components/ItemGroupTableRow';
 import ItemGroupModal from './components/ItemGroupModal';
 import Loader from '../../../components/loader/Loader';
-import "./ItemGroupTable.scss";
+import { useMinimizableModal } from '../shared/context/AdminMinimizedModalsContext';
+import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
+import './ItemGroupTable.scss';
 
 const COLUMNS = [
-    { label: 'Превью', width: '120px' },
+    { label: 'Превью', width: '92px' },
     { label: 'Название группы', sortKey: 'name' },
-    { label: 'Кол-во товаров в группе', width: '220px' },
-    { label: 'Действия', align: 'right', width: '190px' }
+    { label: 'Товаров', width: '120px' },
+    { label: 'Действия', align: 'right', width: '96px' }
 ];
 
 const ItemGroupTable = () => {
+    const { showToast, confirm } = useAdminFeedback();
+
     const [groups, setGroups] = useState([]);
     const [allItems, setAllItems] = useState([]);
 
@@ -48,11 +52,7 @@ const ItemGroupTable = () => {
         initialSort: { key: 'name', direction: 'ascending' }
     });
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         setIsLoading(true);
         try {
             const [groupsData, itemsData] = await Promise.all([
@@ -66,46 +66,85 @@ const ItemGroupTable = () => {
         } finally {
             setIsLoading(false);
         }
+    }, [setIsLoading]);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
+
+    const refreshAllItems = async () => {
+        try {
+            const itemsData = await fetchAllItem();
+            setAllItems(Array.isArray(itemsData) ? itemsData : []);
+        } catch (error) {
+            console.error('Ошибка обновления списка товаров:', error);
+        }
     };
 
+    const groupModalTitle = editingItem
+        ? `Редактирование: ${formData.name || editingItem.name || 'Группа'}`
+        : (formData.name ? `Новая группа: ${formData.name}` : 'Создать группу');
+
+    const groupModalControl = useMinimizableModal({
+        id: 'itemGroup',
+        sectionId: 'itemGroup',
+        sectionLabel: 'Группы товаров',
+        title: groupModalTitle,
+        isOpen: isModalOpen,
+        onClose: closeModal,
+        onRestore: refreshAllItems
+    });
+
     const handleOpenAdd = () => {
+        if (!groupModalControl.guardOpen()) return;
         setFormData({ name: '', itemIds: [], selectedItemsData: [] });
         openAddModal();
     };
 
     const handleOpenEdit = (group) => {
-        const selected = allItems.filter(item => group.itemIds.includes(item.id));
+        if (!groupModalControl.guardOpen()) return;
+        const selected = allItems.filter((item) => (group.itemIds || []).includes(item.id));
         setFormData({
             name: group.name,
-            itemIds: group.itemIds,
+            itemIds: group.itemIds || [],
             selectedItemsData: selected
         });
         openEditModal(group);
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm('Удалить группу?')) {
-            setIsSaving(true);
-            try {
-                await deleteItemGroup(id);
-                await loadData();
-            } catch {
-                alert("Ошибка при удалении");
-            } finally {
-                setIsSaving(false);
-            }
+        const target = groups.find((g) => g.id === id);
+        const ok = await confirm({
+            title: 'Удалить группу товаров?',
+            message: target?.name ? `Группа «${target.name}» будет удалена.` : 'Удалить выбранную группу?',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger'
+        });
+        if (!ok) return;
+
+        setIsSaving(true);
+        try {
+            await deleteItemGroup(id);
+            await loadData();
+            showToast({ message: 'Группа удалена', type: 'success' });
+        } catch {
+            showToast({ message: 'Ошибка при удалении группы', type: 'error' });
+        } finally {
+            setIsSaving(false);
         }
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (formData.selectedItemsData.length === 0) {
-            return alert("Выберите хотя бы один товар");
+            showToast({ message: 'Выберите хотя бы один товар', type: 'error' });
+            return;
         }
 
         setIsSaving(true);
         try {
-            const itemsInfoArray = formData.selectedItemsData.map(item => ({
+            const itemsInfoArray = formData.selectedItemsData.map((item) => ({
                 name: item.name,
                 status: item.isExist,
                 image: item.images?.[0] || ''
@@ -120,23 +159,27 @@ const ItemGroupTable = () => {
             let savedGroup;
             if (editingItem) {
                 savedGroup = await updateItemGroup(editingItem.id, payload);
-                const itemsToRemove = editingItem.itemIds.filter(id => !formData.itemIds.includes(id));
+                const itemsToRemove = (editingItem.itemIds || []).filter((id) => !formData.itemIds.includes(id));
                 const updatePromises = [
-                    ...formData.itemIds.map(itemId => updateItemById(itemId, { itemGroupId: editingItem.id })),
-                    ...itemsToRemove.map(itemId => updateItemById(itemId, { itemGroupId: null }))
+                    ...formData.itemIds.map((itemId) => updateItemById(itemId, { itemGroupId: editingItem.id })),
+                    ...itemsToRemove.map((itemId) => updateItemById(itemId, { itemGroupId: null }))
                 ];
                 await Promise.all(updatePromises);
             } else {
                 savedGroup = await postItemGroup(payload);
-                const updatePromises = formData.itemIds.map(itemId => updateItemById(itemId, { itemGroupId: savedGroup.id }));
+                const updatePromises = formData.itemIds.map((itemId) => updateItemById(itemId, { itemGroupId: savedGroup.id }));
                 await Promise.all(updatePromises);
             }
 
             closeModal();
             await loadData();
-        } catch (e) {
-            console.error(e);
-            alert("Ошибка сохранения и обновления товаров");
+            showToast({
+                message: editingItem ? 'Группа обновлена' : 'Группа создана',
+                type: 'success'
+            });
+        } catch (err) {
+            console.error(err);
+            showToast({ message: 'Ошибка при сохранении группы', type: 'error' });
         } finally {
             setIsSaving(false);
         }
@@ -174,6 +217,9 @@ const ItemGroupTable = () => {
 
             <ItemGroupModal
                 isOpen={isModalOpen}
+                isMinimized={groupModalControl.isMinimized}
+                onMinimize={groupModalControl.minimize}
+                portalTarget={groupModalControl.portalTarget}
                 onClose={closeModal}
                 formData={formData}
                 setFormData={setFormData}

@@ -4,35 +4,35 @@ import './AdminPageHeader.scss';
 
 export default function AdminPageHeader({
     title,
+    titleExtra,
     count,
     searchTerm,
     onSearch,
-    searchPlaceholder = "Поиск...",
+    searchPlaceholder = 'Поиск...',
     onAdd,
-    addButtonText = "+ Добавить",
+    addButtonText = 'Добавить',
     hasChanges = false,
     isSaving = false,
     onApplyChanges,
     onCancelChanges,
     extraActions,
-    children // Дополнительные селекты/фильтры
+    children
 }) {
     return (
         <header className="admin-page-header">
             <div className="header-left">
                 <h1 className="header-title">
-                    {title}
+                    <span>{title}</span>
                     {count !== undefined && count !== null && (
                         <span className="header-count">{count}</span>
                     )}
                 </h1>
+                {titleExtra && <div className="header-title-extra">{titleExtra}</div>}
             </div>
 
             <div className="header-right">
-                {/* Слот для фильтров (например, выбор категории) */}
                 {children && <div className="header-filters">{children}</div>}
 
-                {/* Строка поиска */}
                 {onSearch && (
                     <div className="search-box">
                         <FiSearch className="search-icon" />
@@ -44,11 +44,12 @@ export default function AdminPageHeader({
                             className="search-input"
                         />
                         {searchTerm && (
-                            <button 
-                                type="button" 
-                                className="search-clear-btn" 
+                            <button
+                                type="button"
+                                className="search-clear-btn"
                                 onClick={() => onSearch({ target: { value: '' } })}
                                 title="Очистить"
+                                aria-label="Очистить поиск"
                             >
                                 <FiX />
                             </button>
@@ -56,7 +57,6 @@ export default function AdminPageHeader({
                     </div>
                 )}
 
-                {/* Пакетные действия при наличии изменений */}
                 {hasChanges && (
                     <div className="bulk-actions">
                         <button
@@ -81,10 +81,8 @@ export default function AdminPageHeader({
                     </div>
                 )}
 
-                {/* Дополнительные действия (например, экспорт) */}
                 {extraActions}
 
-                {/* Кнопка добавления */}
                 {onAdd && (
                     <button type="button" className="btn-add-primary" onClick={onAdd}>
                         <FiPlus />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { FiSettings, FiTrash2, FiX } from 'react-icons/fi';
 import './FilterCard.scss';
 
 const FilterCard = ({
@@ -10,27 +11,19 @@ const FilterCard = ({
     const [inputValue, setInputValue] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
-    // Оригинальные значения из БД
     const originalValues = Array.isArray(filter.attributeValues) ? filter.attributeValues : [];
-    
-    // Локальные значения, которые мы редактируем
     const [localValues, setLocalValues] = useState(originalValues);
 
-    // Синхронизируем, если данные обновились на сервере
     useEffect(() => {
         setLocalValues(Array.isArray(filter.attributeValues) ? filter.attributeValues : []);
     }, [filter.attributeValues]);
 
-    // Проверяем, есть ли изменения (сравниваем массивы через JSON)
     const hasChanges = JSON.stringify(originalValues) !== JSON.stringify(localValues);
 
-    // Добавление тега по нажатию Enter
     const handleAddValue = (e) => {
         if (e.key === 'Enter' && inputValue.trim() !== '') {
             e.preventDefault();
             const newValue = inputValue.trim();
-            
-            // Защита от дубликатов
             if (!localValues.includes(newValue)) {
                 setLocalValues([...localValues, newValue]);
             }
@@ -38,54 +31,58 @@ const FilterCard = ({
         }
     };
 
-    // Удаление тега
     const handleRemoveValue = (valueToRemove) => {
-        setLocalValues(localValues.filter(val => val !== valueToRemove));
+        setLocalValues(localValues.filter((val) => val !== valueToRemove));
     };
 
-    // Сохранение именно этой карточки на сервер
     const handleApply = async () => {
         setIsSaving(true);
         await saveFilterValues(filter, localValues);
         setIsSaving(false);
     };
 
-    // Отмена изменений в карточке
     const handleCancel = () => {
         setLocalValues(originalValues);
         setInputValue('');
     };
 
     const typeMap = {
-        'check': 'Checkbox',
-        'color': 'Цвет',
-        'select': 'Select',
-        'number': 'Число'
+        check: 'Чекбокс',
+        color: 'Цвет',
+        select: 'Список',
+        number: 'Число'
     };
 
     return (
         <div className={`filter-card ${hasChanges ? 'modified' : ''}`}>
             <div className="filter-header">
                 <div>
-                    <div className="filter-name my_h2">{filter.name}</div>
+                    <div className="filter-name">{filter.name}</div>
                     {filter.addition && (
-                        <div className="filter-addition my_p_small">Доп: {filter.addition}</div>
+                        <div className="filter-addition">Ед.: {filter.addition}</div>
                     )}
                 </div>
-                <span className="filter-type my_p_small">{typeMap[filter.buttonType] || filter.buttonType}</span>
+                <span className="filter-type">{typeMap[filter.buttonType] || filter.buttonType}</span>
             </div>
 
             <div className="values-list">
                 {localValues.map((val, index) => (
-                    <div key={index} className="value-tag my_p">
-                        {val} 
-                        <span className="remove" onClick={() => handleRemoveValue(val)}>×</span>
+                    <div key={index} className="value-tag">
+                        <span>{val}</span>
+                        <button
+                            type="button"
+                            className="remove"
+                            onClick={() => handleRemoveValue(val)}
+                            aria-label={`Удалить значение ${val}`}
+                        >
+                            <FiX />
+                        </button>
                     </div>
                 ))}
-                
-                <input 
-                    type="text" 
-                    className="add-value-input my_p" 
+
+                <input
+                    type="text"
+                    className="add-value-input"
                     placeholder="+ Добавить (Enter)"
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
@@ -93,36 +90,53 @@ const FilterCard = ({
                 />
             </div>
 
-            {/* Блок с кнопками сохранения (появляется только если есть изменения) */}
             {hasChanges && (
                 <div className="local-actions">
-                    <span className="unsaved-badge my_p_small">Есть несохраненные изменения</span>
+                    <span className="unsaved-badge">Есть изменения</span>
                     <div className="action-btns">
-                        <button 
-                            className="btn-local-cancel my_p_small" 
+                        <button
+                            type="button"
+                            className="btn-local-cancel"
                             onClick={handleCancel}
                             disabled={isSaving}
                         >
                             Отменить
                         </button>
-                        <button 
-                            className="btn-local-apply my_p_small" 
+                        <button
+                            type="button"
+                            className="btn-local-apply"
                             onClick={handleApply}
                             disabled={isSaving}
                         >
-                            {isSaving ? 'Сохранение...' : 'Применить'}
+                            {isSaving ? 'Сохранение...' : 'Сохранить'}
                         </button>
                     </div>
                 </div>
             )}
 
             <div className="card-footer">
-                <span className="info-text my_p_small">
+                <span className="info-text">
                     {localValues.length} {localValues.length === 1 ? 'значение' : 'значений'}
                 </span>
-                <div className="card-settings">
-                    <button type="button" className="btn-action my_p" onClick={() => openEditModal(filter)} title="Настройки фильтра">⚙️</button>
-                    <button type="button" className="btn-action delete my_p" onClick={() => handleDelete(filter.id)} title="Удалить фильтр">🗑</button>
+                <div className="action-buttons-group">
+                    <button
+                        type="button"
+                        className="btn-action edit"
+                        onClick={() => openEditModal(filter)}
+                        title="Настройки фильтра"
+                        aria-label={`Настройки фильтра ${filter.name}`}
+                    >
+                        <FiSettings />
+                    </button>
+                    <button
+                        type="button"
+                        className="btn-action delete"
+                        onClick={() => handleDelete(filter.id)}
+                        title="Удалить фильтр"
+                        aria-label={`Удалить фильтр ${filter.name}`}
+                    >
+                        <FiTrash2 />
+                    </button>
                 </div>
             </div>
         </div>

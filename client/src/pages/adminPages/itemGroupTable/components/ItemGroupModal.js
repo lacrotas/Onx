@@ -1,9 +1,22 @@
-import React, { useState } from 'react';
+import React from 'react';
+import ReactDOM from 'react-dom';
 import CustomSelectWIthInput from "../../../../customUI/сustomSelectWithInput/CustomSelectWIthInput";
+import { ModalWindowControls } from '../../shared/components/ModalWindowControls';
 import '../../itemTable/components/itemModal/ItemModal.scss';
 
-const ItemGroupModal = ({ isOpen, onClose, formData, setFormData, allItems, onSubmit, editingGroup }) => {
-    if (!isOpen) return null;
+const ItemGroupModal = ({
+    isOpen,
+    isMinimized = false,
+    onMinimize,
+    portalTarget,
+    onClose,
+    formData,
+    setFormData,
+    allItems,
+    onSubmit,
+    editingGroup
+}) => {
+    if (!isOpen || isMinimized) return null;
 
     const handleAddItem = (itemId) => {
         const item = allItems.find(i => i.id === parseInt(itemId));
@@ -24,11 +37,12 @@ const ItemGroupModal = ({ isOpen, onClose, formData, setFormData, allItems, onSu
         }));
     };
 
-    return (
-        <div className="modal-overlay" onClick={onClose}>
+    const modalContent = (
+        <div className="modal-overlay" onClick={onMinimize || onClose}>
             <div className="modal-content-large" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
                     <h2 className="my_h2">{editingGroup ? 'Редактировать группу' : 'Создать группу'}</h2>
+                    <ModalWindowControls onMinimize={onMinimize} onClose={onClose} />
                 </div>
                 
                 <form onSubmit={onSubmit} className="item-form">
@@ -76,6 +90,8 @@ const ItemGroupModal = ({ isOpen, onClose, formData, setFormData, allItems, onSu
             </div>
         </div>
     );
+
+    return ReactDOM.createPortal(modalContent, portalTarget || document.body);
 };
 
 export default ItemGroupModal;

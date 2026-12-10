@@ -161,8 +161,9 @@ class CategoryController {
                 }
             }
 
-            if (categoryIndex !== undefined && categoryIndex !== null && categoryIndex !== '' && categoryIndex !== 'null' && categoryIndex !== 'undefined') {
-                const parsed = parseInt(categoryIndex, 10);
+            if (categoryIndex !== undefined && categoryIndex !== null && categoryIndex !== 'null' && categoryIndex !== 'undefined') {
+                // Пустое значение = 0 (как у товаров): меньше — выше, при равенстве — по названию
+                const parsed = String(categoryIndex).trim() === '' ? 0 : parseInt(categoryIndex, 10);
                 if (!isNaN(parsed)) {
                     updateData.categoryIndex = parsed;
                 }

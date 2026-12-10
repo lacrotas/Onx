@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
+import ReactDOM from 'react-dom';
 import { FiX } from 'react-icons/fi';
+import { ModalWindowControls } from './ModalWindowControls';
 import './AdminModal.scss';
 
 export function AdminModal({
@@ -12,11 +14,14 @@ export function AdminModal({
     onSubmit,
     isSubmitting = false,
     submitText = "Сохранить",
-    maxWidth = "680px"
+    maxWidth = "680px",
+    isMinimized = false,
+    onMinimize,
+    portalTarget
 }) {
     // Закрытие по Escape
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen || isMinimized) return;
 
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
@@ -26,9 +31,9 @@ export function AdminModal({
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose]);
+    }, [isOpen, isMinimized, onClose]);
 
-    if (!isOpen) return null;
+    if (!isOpen || isMinimized) return null;
 
     const handleFormSubmit = (e) => {
         if (onSubmit) {
@@ -37,8 +42,16 @@ export function AdminModal({
         }
     };
 
-    return (
-        <div className="admin-modal-overlay" onClick={onClose}>
+    const handleOverlayClick = () => {
+        if (onMinimize) {
+            onMinimize();
+        } else {
+            onClose();
+        }
+    };
+
+    const modalContent = (
+        <div className="admin-modal-overlay" onClick={handleOverlayClick}>
             <div 
                 className="admin-modal-container" 
                 style={{ maxWidth }} 
@@ -49,9 +62,17 @@ export function AdminModal({
                         <h2 className="modal-title">{title}</h2>
                         {subtitle && <p className="modal-subtitle">{subtitle}</p>}
                     </div>
-                    <button type="button" className="modal-close-btn" onClick={onClose} title="Закрыть (Esc)">
-                        <FiX />
-                    </button>
+                    {onMinimize ? (
+                        <ModalWindowControls
+                            onMinimize={onMinimize}
+                            onClose={onClose}
+                            closeTitle="Закрыть (Esc)"
+                        />
+                    ) : (
+                        <button type="button" className="modal-close-btn" onClick={onClose} title="Закрыть (Esc)">
+                            <FiX />
+                        </button>
+                    )}
                 </div>
 
                 {onSubmit ? (
@@ -98,4 +119,10 @@ export function AdminModal({
             </div>
         </div>
     );
+
+    if (portalTarget) {
+        return ReactDOM.createPortal(modalContent, portalTarget);
+    }
+
+    return modalContent;
 }

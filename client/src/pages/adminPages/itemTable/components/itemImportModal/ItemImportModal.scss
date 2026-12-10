@@ -150,7 +150,8 @@
             background: #f8fafc;
             transition: all 0.2s ease;
 
-            &:hover {
+            &:hover,
+            &.is-drag-over {
                 border-color: #0284c7;
                 background: rgba(2, 132, 199, 0.04);
 

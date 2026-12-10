@@ -18,6 +18,7 @@ import Breadcrumbs from "../../../components/breadcrumbs/Breadcrumbs";
 import ModalWindow from '../../../components/modalWindow/ModalWindow';
 import { CategoryPageSkeleton } from '../../../components/skeletons';
 import NotFoundPage from '../notFoundPage/NotFoundPage';
+import { compareSubcategoriesDefault } from '../../../utils/defaultSort';
 import { Helmet } from 'react-helmet-async';
 import "./ItemPageMainKategory.scss";
 
@@ -203,7 +204,10 @@ const ItemPageMainKategory = () => {
                         {categories.length > 0 ? (
                             <section className={`subcat-grid count-${categories.length}`}>
                                 {[...categories]
-                                    .sort((a, b) => (parseInt(a.categoryIndex || a.kategoryIndex) || 0) - (parseInt(b.categoryIndex || b.kategoryIndex) || 0))
+                                    .sort((a, b) => compareSubcategoriesDefault(
+                                        { ...a, categoryIndex: a.categoryIndex ?? a.kategoryIndex },
+                                        { ...b, categoryIndex: b.categoryIndex ?? b.kategoryIndex }
+                                    ))
                                     .map((category, index) => {
                                         const cleanName = (category.name || '').trim();
                                         const hasImage = category.image && !imgErrors[category.id];

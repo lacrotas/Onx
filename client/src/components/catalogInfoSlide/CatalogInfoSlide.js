@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useHistory } from 'react-router-dom';
 import { fetchAllMainCategory, fetchAllKategory } from "../../http/KategoryApi";
 import { FiX, FiChevronRight, FiChevronLeft, FiSearch, FiLayers } from "react-icons/fi";
+import { compareMainCategoriesDefault, compareSubcategoriesDefault } from "../../utils/defaultSort";
 
 function CatalogInfoSlide({ setIsCategoryActive }) {
     const history = useHistory();
@@ -21,16 +22,14 @@ function CatalogInfoSlide({ setIsCategoryActive }) {
                     fetchAllKategory()
                 ]);
 
-                // Сортируем главные категории
-                const sortedMains = Array.isArray(mains) ? [...mains].sort((a, b) =>
-                    (parseInt(a.gridItemIndex) || 0) - (parseInt(b.gridItemIndex) || 0)
-                ) : [];
+                // Сортируем главные категории (позиция из админки, при совпадении — по названию)
+                const sortedMains = Array.isArray(mains) ? [...mains].sort(compareMainCategoriesDefault) : [];
 
                 // Связываем подкатегории с главными категориями по parentId или mainKategoryId
                 const combined = sortedMains.map((m) => {
                     const subs = Array.isArray(allCats) ? allCats.filter(
                         (cat) => (Number(cat.parentId) === Number(m.id) || Number(cat.mainKategoryId) === Number(m.id)) && Number(cat.id) !== Number(m.id)
-                    ).sort((a, b) => (parseInt(a.categoryIndex) || 0) - (parseInt(b.categoryIndex) || 0)) : [];
+                    ).sort(compareSubcategoriesDefault) : [];
                     return { ...m, subs };
                 });
 

@@ -1,6 +1,17 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { FiDownload, FiUpload, FiDollarSign, FiX } from 'react-icons/fi';
+import {
+    FiDownload,
+    FiUpload,
+    FiDollarSign,
+    FiX,
+    FiZap,
+    FiMoreHorizontal,
+    FiCheck,
+    FiSlash,
+    FiEye,
+    FiEyeOff
+} from 'react-icons/fi';
 import { fetchAllMainCategory, fetchAllKategory } from '../../../http/KategoryApi';
 import { fetchAllItem, postItem, deleteItemById, updateItemById } from '../../../http/itemApi';
 import { fetchAllFiltersByCategoryId, updateFilter } from '../../../http/filterApi';
@@ -11,9 +22,14 @@ import ItemModal from './components/itemModal/ItemModal';
 import ItemExportModal from './components/itemExportModal/ItemExportModal';
 import ItemImportModal from './components/itemImportModal/ItemImportModal';
 import ItemBulkPriceModal from './components/itemBulkPriceModal/ItemBulkPriceModal';
+import ItemQuickAddModal from './components/itemQuickAddModal/ItemQuickAddModal';
 import Loader from '../../../components/loader/Loader';
 import { generateUniqueAlias, generateProductSeo } from '../shared/utils/seoGenerator';
-import "./ItemTable.scss";
+import { toSortNumber, compareByName } from '../../../utils/defaultSort';
+import { useMinimizableModal } from '../shared/context/AdminMinimizedModalsContext';
+import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
+import { useAdminShell } from '../shared/context/AdminShellContext';
+import './ItemTable.scss';
 
 const compareRu = (a, b) =>
     String(a ?? '').trim().localeCompare(String(b ?? '').trim(), 'ru', {
@@ -21,25 +37,47 @@ const compareRu = (a, b) =>
         numeric: true
     });
 
+const serializeFormSnapshot = (data) => JSON.stringify({
+    name: data.name || '',
+    alias: data.alias || '',
+    seo_title: data.seo_title || '',
+    seo_desc: data.seo_desc || '',
+    barcode: data.barcode || '',
+    kategoryId: String(data.kategoryId || data.categoryId || ''),
+    price: String(data.price ?? ''),
+    description: data.description || '',
+    videoUrl: data.videoUrl || '',
+    isExist: Boolean(data.isExist),
+    isShowed: Boolean(data.isShowed),
+    specifications: data.specifications || {},
+    images: (data.images || []).map((img) => (img?.file ? img.id : img?.url))
+});
+
 const ItemTable = () => {
+    const { showToast, confirm } = useAdminFeedback();
+    const { navIntent, clearNavIntent } = useAdminShell();
+
     const [items, setItems] = useState([]);
     const [filteredItems, setFilteredItems] = useState([]);
     const [mainCategories, setMainCategories] = useState([]);
     const [allCategories, setAllCategories] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedFilterCategory, setSelectedFilterCategory] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'outOfStock' | 'hidden'
 
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'ascending' });
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
 
-    // Модальные окна импорта/экспорта и массового изменения цен
+    const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+    const moreMenuRef = useRef(null);
+
     const [isExportModalOpen, setIsExportModalOpen] = useState(false);
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
+    const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
 
-    // Выбранные чекбоксами товары для массовых операций
     const [selectedItemIds, setSelectedItemIds] = useState(new Set());
 
     const [formData, setFormData] = useState({
@@ -57,6 +95,7 @@ const ItemTable = () => {
         images: [],
         isExist: true,
         isShowed: true,
+        sortOrder: 0,
         specifications: {}
     });
 
@@ -67,22 +106,49 @@ const ItemTable = () => {
     });
 
     const [filtersForCategory, setFiltersForCategory] = useState([]);
+    const [quickAddRefreshToken, setQuickAddRefreshToken] = useState(0);
     const imageInputRef = useRef(null);
     const videoInputRef = useRef(null);
+    const quickAddCloseRef = useRef(null);
+    const formDataRef = useRef(formData);
+    formDataRef.current = formData;
+    const initialSnapshotRef = useRef('');
+    const itemModalGuardRef = useRef(null);
 
-    const [modifiedItems, setModifiedItems] = useState({});
     const [isSaving, setIsSaving] = useState(false);
-    const hasChanges = Object.keys(modifiedItems).length > 0;
+    const [isInitialLoading, setIsInitialLoading] = useState(true);
 
     useEffect(() => {
-        loadItems();
-        loadMainCategories();
-        loadAllCategories();
+        Promise.all([
+            loadItems(),
+            loadMainCategories(),
+            loadAllCategories()
+        ]).finally(() => setIsInitialLoading(false));
     }, []);
+
+    useEffect(() => {
+        if (!isMoreMenuOpen) return;
+        const handleClickOutside = (e) => {
+            if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+                setIsMoreMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setIsMoreMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isMoreMenuOpen]);
 
     const sortedSubCategories = useMemo(() => (
         allCategories
-            .filter(cat => Number(cat.parentId) > 0)
+            .filter((cat) => Number(cat.parentId) > 0)
             .sort((a, b) => compareRu(a.name, b.name))
     ), [allCategories]);
 
@@ -91,38 +157,60 @@ const ItemTable = () => {
         if (!currentCategoryId) return sortedSubCategories;
 
         const alreadyIncluded = sortedSubCategories.some(
-            cat => String(cat.id) === String(currentCategoryId)
+            (cat) => String(cat.id) === String(currentCategoryId)
         );
         if (alreadyIncluded) return sortedSubCategories;
 
         const legacyCategory = allCategories.find(
-            cat => String(cat.id) === String(currentCategoryId)
+            (cat) => String(cat.id) === String(currentCategoryId)
         );
         if (!legacyCategory) return sortedSubCategories;
 
         return [...sortedSubCategories, legacyCategory].sort((a, b) => compareRu(a.name, b.name));
     }, [sortedSubCategories, allCategories, formData.kategoryId, formData.categoryId]);
 
+    const getMainCategoryName = useCallback((mainKategoryId) => {
+        if (!mainKategoryId && mainKategoryId !== 0) return 'Неизвестно';
+        const mainCat = mainCategories.find((cat) => String(cat.id) === String(mainKategoryId));
+        return mainCat ? (mainCat.name || '').trim() : 'Неизвестно';
+    }, [mainCategories]);
+
+    const getCategoryName = useCallback((kategoryId) => {
+        if (!kategoryId && kategoryId !== 0) return 'Неизвестно';
+        const category = allCategories.find((cat) => String(cat.id) === String(kategoryId));
+        return category ? (category.name || '').trim() : 'Неизвестно';
+    }, [allCategories]);
+
     useEffect(() => {
-        let result = items.filter(item => {
-            const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
+        const query = searchTerm.trim().toLowerCase();
+        let result = items.filter((item) => {
+            const matchesName = (item.name || '').toLowerCase().includes(query);
+            const matchesBarcode = (item.barcode || '').toLowerCase().includes(query);
+            const matchesSearch = !query || matchesName || matchesBarcode;
+
             const itemCatId = item.categoryId || item.kategoryId;
             const matchesCategory = selectedFilterCategory === '' || String(itemCatId) === String(selectedFilterCategory);
-            return matchesSearch && matchesCategory;
+
+            const matchesStatus = statusFilter === 'all'
+                || (statusFilter === 'outOfStock' && !item.isExist)
+                || (statusFilter === 'hidden' && !item.isShowed);
+
+            return matchesSearch && matchesCategory && matchesStatus;
         });
 
-        result = result.map(item => {
-            if (modifiedItems[item.id]) {
-                return { ...item, ...modifiedItems[item.id] };
-            }
-            return item;
-        });
+        const savedOrder = (item) => toSortNumber(item.sortOrder);
 
         if (sortConfig.key) {
-            result.sort((a, b) => {
+            result = [...result].sort((a, b) => {
                 if (sortConfig.key === 'price') {
                     const diff = (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
                     return sortConfig.direction === 'ascending' ? diff : -diff;
+                }
+
+                if (sortConfig.key === 'sortOrder') {
+                    const diff = savedOrder(a) - savedOrder(b);
+                    if (diff !== 0) return sortConfig.direction === 'ascending' ? diff : -diff;
+                    return compareByName(a, b);
                 }
 
                 let aValue = a[sortConfig.key];
@@ -139,17 +227,23 @@ const ItemTable = () => {
                 const diff = compareRu(aValue, bValue);
                 return sortConfig.direction === 'ascending' ? diff : -diff;
             });
+        } else {
+            result = [...result].sort((a, b) => {
+                const catDiff = compareRu(getCategoryName(a.categoryId || a.kategoryId), getCategoryName(b.categoryId || b.kategoryId));
+                if (catDiff !== 0) return catDiff;
+                const orderDiff = savedOrder(a) - savedOrder(b);
+                if (orderDiff !== 0) return orderDiff;
+                return compareByName(a, b);
+            });
         }
 
         setFilteredItems(result);
-    }, [searchTerm, selectedFilterCategory, items, sortConfig, mainCategories, allCategories, modifiedItems]);
+    }, [searchTerm, selectedFilterCategory, statusFilter, items, sortConfig, getMainCategoryName, getCategoryName]);
 
-    // загрузка данных с сервера
     const loadItems = async () => {
         try {
             const data = await fetchAllItem();
-            setItems(data);
-            setModifiedItems({});
+            setItems(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Error loading items:', error);
         }
@@ -158,7 +252,7 @@ const ItemTable = () => {
     const loadMainCategories = async () => {
         try {
             const data = await fetchAllMainCategory();
-            setMainCategories(data);
+            setMainCategories(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Error loading main categories:', error);
         }
@@ -167,13 +261,13 @@ const ItemTable = () => {
     const loadAllCategories = async () => {
         try {
             const data = await fetchAllKategory();
-            setAllCategories(data);
+            setAllCategories(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Error loading categories:', error);
         }
     };
 
-    const loadFiltersForCategory = async (kategoryId, existingSpecifications = {}) => {
+    const loadFiltersForCategory = async (kategoryId, existingSpecifications = {}, options = {}) => {
         if (!kategoryId) {
             setFiltersForCategory([]);
             return;
@@ -183,22 +277,35 @@ const ItemTable = () => {
             const data = await fetchAllFiltersByCategoryId(kategoryId);
             setFiltersForCategory(data);
 
+            if (options.preserveExisting) {
+                setFormData((prev) => {
+                    const newSpecs = {};
+                    data.forEach((filter) => {
+                        newSpecs[filter.name] = prev.specifications?.[filter.name] ?? '';
+                    });
+                    return { ...prev, specifications: newSpecs };
+                });
+                return;
+            }
+
             const newSpecs = {};
-            data.forEach(filter => {
+            data.forEach((filter) => {
                 newSpecs[filter.name] = existingSpecifications[filter.name] || '';
             });
 
-            setFormData(prev => ({
-                ...prev,
-                specifications: newSpecs
-            }));
+            setFormData((prev) => {
+                const updated = { ...prev, specifications: newSpecs };
+                if (initialSnapshotRef.current !== '') {
+                    initialSnapshotRef.current = serializeFormSnapshot(updated);
+                }
+                return updated;
+            });
         } catch (error) {
             console.error('Error loading filters for category:', error);
             setFiltersForCategory([]);
         }
     };
 
-    // внутренняя логика компонента
     const requestSort = (key) => {
         let direction = 'ascending';
         if (sortConfig.key === key && sortConfig.direction === 'ascending') {
@@ -219,49 +326,47 @@ const ItemTable = () => {
     const handleFilterCategoryChange = (e) => {
         setSelectedFilterCategory(e.target.value);
     };
-    const getMainCategoryName = (mainKategoryId) => {
-        if (!mainKategoryId && mainKategoryId !== 0) return 'Неизвестно';
-        const mainCat = mainCategories.find(cat => String(cat.id) === String(mainKategoryId));
-        return mainCat ? (mainCat.name || '').trim() : 'Неизвестно';
+
+    // Мгновенное оптимистичное сохранение переключателей и цены
+    const handleInlineToggle = async (item, field, nextVal) => {
+        const prevValue = item[field];
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: nextVal } : i)));
+
+        try {
+            const fd = new FormData();
+            fd.append(field, nextVal);
+            await updateItemById(item.id, fd);
+
+            const msg = field === 'isExist'
+                ? (nextVal ? 'Товар отмечен как в наличии' : 'Товар снят с наличия')
+                : (nextVal ? 'Товар отображается на сайте' : 'Товар скрыт с сайта');
+            showToast({ message: msg, type: 'success', duration: 2200 });
+        } catch (error) {
+            console.error(error);
+            setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: prevValue } : i)));
+            showToast({ message: 'Не удалось сохранить изменение', type: 'error' });
+        }
     };
 
-    const getCategoryName = (kategoryId) => {
-        if (!kategoryId && kategoryId !== 0) return 'Неизвестно';
-        const category = allCategories.find(cat => String(cat.id) === String(kategoryId));
-        return category ? (category.name || '').trim() : 'Неизвестно';
-    };
+    const handleInlinePriceCommit = async (item, nextPrice) => {
+        const prevPrice = item.price;
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, price: nextPrice } : i)));
 
-    // обновление данных без отправки на сервак
-    const handleQuickEdit = (itemId, field, newValue) => {
-        setModifiedItems(prev => {
-            const itemChanges = prev[itemId] || {};
-            const originalItem = items.find(i => i.id === itemId);
-            const newChanges = { ...itemChanges, [field]: newValue };
-
-            if (originalItem && String(originalItem[field]) === String(newValue)) {
-                delete newChanges[field];
-            }
-
-            if (Object.keys(newChanges).length === 0) {
-                const newState = { ...prev };
-                delete newState[itemId];
-                return newState;
-            }
-
-            return { ...prev, [itemId]: newChanges };
-        });
-    };
-
-    const cancelChanges = () => {
-        if (window.confirm('Отменить все несохраненные изменения в таблице?')) {
-            setModifiedItems({});
-            setSelectedItemIds(new Set());
+        try {
+            const fd = new FormData();
+            fd.append('price', nextPrice);
+            await updateItemById(item.id, fd);
+            showToast({ message: `Цена обновлена: ${nextPrice} BYN`, type: 'success', duration: 2200 });
+        } catch (error) {
+            console.error(error);
+            setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, price: prevPrice } : i)));
+            showToast({ message: 'Не удалось обновить цену', type: 'error' });
         }
     };
 
     // Массовый выбор элементов таблицы
     const handleToggleSelect = (id) => {
-        setSelectedItemIds(prev => {
+        setSelectedItemIds((prev) => {
             const next = new Set(prev);
             if (next.has(id)) {
                 next.delete(id);
@@ -277,7 +382,7 @@ const ItemTable = () => {
             setSelectedItemIds(new Set());
         } else {
             const next = new Set();
-            filteredItems.forEach(item => next.add(item.id));
+            filteredItems.forEach((item) => next.add(item.id));
             setSelectedItemIds(next);
         }
     };
@@ -286,115 +391,91 @@ const ItemTable = () => {
         setSelectedItemIds(new Set());
     };
 
-    // Массовое изменение статуса «В наличии» для выбранных чекбоксами товаров
-    const handleBulkSetStock = (isExist) => {
-        setModifiedItems(prev => {
-            const next = { ...prev };
-            selectedItemIds.forEach(id => {
-                const item = items.find(i => i.id === id);
-                const currentChanges = next[id] || {};
-                const newChanges = { ...currentChanges, isExist };
-                if (item && Boolean(item.isExist) === Boolean(isExist)) {
-                    delete newChanges.isExist;
-                }
-                if (Object.keys(newChanges).length === 0) {
-                    delete next[id];
-                } else {
-                    next[id] = newChanges;
-                }
-            });
-            return next;
-        });
-    };
+    const applyBulkFieldUpdate = async (ids, field, value, successText) => {
+        if (!ids.length) return;
+        const previousSnapshot = items;
+        const idSet = new Set(ids);
 
-    // Массовое изменение видимости для выбранных чекбоксами товаров
-    const handleBulkSetVisibility = (isShowed) => {
-        setModifiedItems(prev => {
-            const next = { ...prev };
-            selectedItemIds.forEach(id => {
-                const item = items.find(i => i.id === id);
-                const currentChanges = next[id] || {};
-                const newChanges = { ...currentChanges, isShowed };
-                if (item && Boolean(item.isShowed) === Boolean(isShowed)) {
-                    delete newChanges.isShowed;
-                }
-                if (Object.keys(newChanges).length === 0) {
-                    delete next[id];
-                } else {
-                    next[id] = newChanges;
-                }
-            });
-            return next;
-        });
-    };
+        setItems((prev) => prev.map((item) => (idSet.has(item.id) ? { ...item, [field]: value } : item)));
 
-    // Массовое изменение цен для выбранных чекбоксами товаров
-    const handleApplyBulkPrices = (updates) => {
-        setModifiedItems(prev => {
-            const next = { ...prev };
-            Object.entries(updates).forEach(([idStr, { price }]) => {
-                const id = Number(idStr);
-                const item = items.find(i => i.id === id);
-                const currentChanges = next[id] || {};
-                const newChanges = { ...currentChanges, price };
-                if (item && String(item.price) === String(price)) {
-                    delete newChanges.price;
-                }
-                if (Object.keys(newChanges).length === 0) {
-                    delete next[id];
-                } else {
-                    next[id] = newChanges;
-                }
-            });
-            return next;
-        });
-    };
-
-    // редактирование цены/наличия/показа и отправка на сервер
-    const handleApplyChanges = async () => {
-        setIsSaving(true);
         try {
-            const updatePromises = Object.keys(modifiedItems).map(itemId => {
-                const changes = modifiedItems[itemId];
-                const myFormData = new FormData();
-
-                if (changes.isExist !== undefined) myFormData.append("isExist", changes.isExist);
-                if (changes.isShowed !== undefined) myFormData.append("isShowed", changes.isShowed);
-                if (changes.price !== undefined) myFormData.append("price", changes.price);
-                if (changes.barcode !== undefined) myFormData.append("barcode", changes.barcode);
-
-                return updateItemById(itemId, myFormData);
-            });
-
-            await Promise.all(updatePromises);
-            setModifiedItems({});
+            await Promise.all(
+                ids.map((id) => {
+                    const fd = new FormData();
+                    fd.append(field, value);
+                    return updateItemById(id, fd);
+                })
+            );
             setSelectedItemIds(new Set());
-            await loadItems();
-            setTimeout(() => { alert("Изменения успешно сохранены!") }, 200);
+            showToast({ message: `${successText} (${ids.length})`, type: 'success' });
         } catch (error) {
             console.error(error);
-            alert("Ошибка при сохранении изменений");
-        } finally {
-            setIsSaving(false);
+            setItems(previousSnapshot);
+            showToast({ message: 'Ошибка при массовом обновлении', type: 'error' });
+        }
+    };
+
+    const handleBulkSetStock = (isExist) => {
+        applyBulkFieldUpdate(
+            Array.from(selectedItemIds),
+            'isExist',
+            isExist,
+            isExist ? 'Отмечены как в наличии' : 'Сняты с наличия'
+        );
+    };
+
+    const handleBulkSetVisibility = (isShowed) => {
+        applyBulkFieldUpdate(
+            Array.from(selectedItemIds),
+            'isShowed',
+            isShowed,
+            isShowed ? 'Показаны на сайте' : 'Скрыты с сайта'
+        );
+    };
+
+    const handleApplyBulkPrices = async (updates) => {
+        const entries = Object.entries(updates);
+        if (entries.length === 0) return;
+
+        const previousSnapshot = items;
+        setItems((prev) => prev.map((item) => {
+            const upd = updates[item.id];
+            return upd ? { ...item, price: upd.price } : item;
+        }));
+
+        try {
+            await Promise.all(
+                entries.map(([idStr, { price }]) => {
+                    const fd = new FormData();
+                    fd.append('price', price);
+                    return updateItemById(Number(idStr), fd);
+                })
+            );
+            setSelectedItemIds(new Set());
+            showToast({ message: `Цены обновлены у ${entries.length} товаров`, type: 'success' });
+        } catch (error) {
+            console.error(error);
+            setItems(previousSnapshot);
+            showToast({ message: 'Ошибка при обновлении цен', type: 'error' });
         }
     };
 
     const existingItemAliases = useMemo(() => (
         items
-            .filter(i => !editingItem || i.id !== editingItem.id)
-            .map(i => i.alias)
+            .filter((i) => !editingItem || i.id !== editingItem.id)
+            .map((i) => i.alias)
             .filter(Boolean)
     ), [items, editingItem]);
 
     const getCategoryNameForSeo = (catId) => {
         if (!catId && catId !== 0) return '';
-        const found = allCategories.find(c => String(c.id) === String(catId));
+        const found = allCategories.find((c) => String(c.id) === String(catId));
         return found ? (found.name || '').trim() : '';
     };
 
     const getMainCategoryIdForCategory = (catId, fallbackMainId = '') => {
         if (!catId && catId !== 0) return '';
-        const category = allCategories.find(c => String(c.id) === String(catId));
+        const category = allCategories.find((c) => String(c.id) === String(catId));
         if (category) {
             return Number(category.parentId) > 0 ? category.parentId : '';
         }
@@ -418,11 +499,28 @@ const ItemTable = () => {
         return next;
     };
 
-    // модалка по добавлению/редактированию товара
-    const openAddModal = () => {
+    const createImageId = () => `img-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+    const mapExistingImages = (rawImages) => (
+        Array.isArray(rawImages)
+            ? rawImages.map((img) => ({ id: createImageId(), url: img, file: null, name: img }))
+            : []
+    );
+
+    const revokeImageBlobUrls = (imagesList) => {
+        if (!Array.isArray(imagesList)) return;
+        imagesList.forEach((imgObj) => {
+            if (imgObj?.file && imgObj.url?.startsWith('blob:')) {
+                URL.revokeObjectURL(imgObj.url);
+            }
+        });
+    };
+
+    const openAddModal = useCallback(() => {
+        if (itemModalGuardRef.current && !itemModalGuardRef.current()) return;
         setEditingItem(null);
 
-        setFormData({
+        const blankData = {
             name: '',
             alias: '',
             seo_title: '',
@@ -438,39 +536,30 @@ const ItemTable = () => {
             images: [],
             isExist: true,
             isShowed: true,
+            sortOrder: 0,
             specifications: {}
-        });
+        };
+        setFormData(blankData);
+        initialSnapshotRef.current = serializeFormSnapshot(blankData);
         setFiltersForCategory([]);
         setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
         setIsModalOpen(true);
-    };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const createImageId = () => `img-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-
-    const mapExistingImages = (rawImages) => (
-        Array.isArray(rawImages)
-            ? rawImages.map(img => ({ id: createImageId(), url: img, file: null, name: img }))
-            : []
-    );
-
-    const revokeImageBlobUrls = (imagesList) => {
-        if (!Array.isArray(imagesList)) return;
-        imagesList.forEach(imgObj => {
-            if (imgObj?.file && imgObj.url?.startsWith('blob:')) {
-                URL.revokeObjectURL(imgObj.url);
-            }
-        });
-    };
+    useEffect(() => {
+        if (navIntent?.tab === 'products' && navIntent.payload?.openAdd) {
+            openAddModal();
+            clearNavIntent();
+        }
+    }, [navIntent, clearNavIntent, openAddModal]);
 
     const openEditModal = (item) => {
+        if (!itemModalControl.guardOpen()) return;
         setEditingItem(item);
 
         const itemImages = mapExistingImages(item.images);
-
         const itemVideo = item.video || '';
-        const localChanges = modifiedItems[item.id] || {};
         const itemSpecifications = item.specificationsJSONB || {};
-
         const currentCategoryId = item.categoryId || item.kategoryId || '';
         const currentMainCategoryId = getMainCategoryIdForCategory(currentCategoryId, item.mainKategoryId || '');
 
@@ -483,17 +572,19 @@ const ItemTable = () => {
             mainKategoryId: currentMainCategoryId,
             kategoryId: currentCategoryId,
             categoryId: currentCategoryId,
-            price: localChanges.price !== undefined ? localChanges.price : (item.price || ''),
+            price: item.price ?? '',
             description: item.description || '',
             video: null,
             videoUrl: itemVideo,
             images: itemImages,
-            isExist: localChanges.isExist !== undefined ? localChanges.isExist : (item.isExist ?? true),
-            isShowed: localChanges.isShowed !== undefined ? localChanges.isShowed : (item.isShowed ?? true),
+            isExist: item.isExist ?? true,
+            isShowed: item.isShowed ?? true,
+            sortOrder: item.sortOrder ?? 0,
             specifications: itemSpecifications
         };
 
         setFormData(initialFormData);
+        initialSnapshotRef.current = serializeFormSnapshot(initialFormData);
         setSeoAutoSync({ alias: false, seo_title: false, seo_desc: false });
         setIsModalOpen(true);
 
@@ -505,17 +596,17 @@ const ItemTable = () => {
     };
 
     const openDuplicateModal = (item) => {
+        if (!itemModalControl.guardOpen()) return;
         setEditingItem(null);
 
         const itemImages = mapExistingImages(item.images);
-
         const itemVideo = item.video || '';
         const itemSpecifications = item.specificationsJSONB || {};
         const currentCategoryId = item.categoryId || item.kategoryId || '';
         const currentMainCategoryId = getMainCategoryIdForCategory(currentCategoryId, item.mainKategoryId || '');
 
         const copyName = item.name + ' (Копия)';
-        const allAliases = items.map(i => i.alias).filter(Boolean);
+        const allAliases = items.map((i) => i.alias).filter(Boolean);
         const fullSync = { alias: true, seo_title: true, seo_desc: true };
 
         const initialFormData = applyProductAutoSeo({
@@ -534,10 +625,12 @@ const ItemTable = () => {
             images: itemImages,
             isExist: item.isExist ?? true,
             isShowed: item.isShowed ?? true,
+            sortOrder: item.sortOrder ?? 0,
             specifications: itemSpecifications
         }, fullSync, allAliases);
 
         setFormData(initialFormData);
+        initialSnapshotRef.current = ''; // копия всегда считается несохранённым черновиком
         setSeoAutoSync(fullSync);
         setIsModalOpen(true);
 
@@ -549,22 +642,81 @@ const ItemTable = () => {
     };
 
     const closeModal = () => {
-        revokeImageBlobUrls(formData.images);
+        revokeImageBlobUrls(formDataRef.current.images);
         setIsModalOpen(false);
         setEditingItem(null);
         setFiltersForCategory([]);
     };
 
-    const confirmAndCloseModal = () => {
-        if (window.confirm('Хотите ли вы закрыть форму? Несохраненные данные будут потеряны.')) {
+    const confirmAndCloseModal = async () => {
+        const currentSnapshot = serializeFormSnapshot(formDataRef.current);
+        if (currentSnapshot === initialSnapshotRef.current) {
+            closeModal();
+            return;
+        }
+        const ok = await confirm({
+            title: 'Закрыть без сохранения?',
+            message: 'Несохранённые изменения в карточке товара будут потеряны.',
+            confirmText: 'Закрыть',
+            cancelText: 'Остаться',
+            variant: 'danger'
+        });
+        if (ok) {
             closeModal();
         }
+    };
+
+    const itemModalTitle = editingItem
+        ? `Редактирование: ${formData.name || editingItem.name || 'Товар'}`
+        : (formData.name ? `Новый товар: ${formData.name}` : 'Добавление товара');
+
+    const itemModalControl = useMinimizableModal({
+        id: 'products-item',
+        sectionId: 'products',
+        sectionLabel: 'Товары',
+        title: itemModalTitle,
+        isOpen: isModalOpen,
+        onClose: confirmAndCloseModal,
+        onRestore: () => {
+            loadMainCategories();
+            loadAllCategories();
+            const currentCatId = formDataRef.current.categoryId || formDataRef.current.kategoryId;
+            if (currentCatId) {
+                loadFiltersForCategory(currentCatId, {}, { preserveExisting: true });
+            }
+        }
+    });
+    itemModalGuardRef.current = itemModalControl.guardOpen;
+
+    const quickAddModalControl = useMinimizableModal({
+        id: 'products-quick-add',
+        sectionId: 'products',
+        sectionLabel: 'Быстрое добавление',
+        title: 'Быстрое добавление товаров',
+        isOpen: isQuickAddModalOpen,
+        onClose: () => {
+            if (quickAddCloseRef.current) {
+                quickAddCloseRef.current();
+            } else {
+                setIsQuickAddModalOpen(false);
+            }
+        },
+        onRestore: () => {
+            loadMainCategories();
+            loadAllCategories();
+            setQuickAddRefreshToken((prev) => prev + 1);
+        }
+    });
+
+    const openQuickAddModal = () => {
+        if (!quickAddModalControl.guardOpen()) return;
+        setIsQuickAddModalOpen(true);
     };
 
     const handleInputChange = (e) => {
         const { name, value, type, checked } = e.target;
         const val = type === 'checkbox' ? checked : value;
-        setFormData(prev => {
+        setFormData((prev) => {
             const next = { ...prev, [name]: val };
             if (name === 'name' && !editingItem) {
                 return applyProductAutoSeo(next, seoAutoSync);
@@ -574,7 +726,7 @@ const ItemTable = () => {
     };
 
     const handleDescriptionChange = (value) => {
-        setFormData(prev => {
+        setFormData((prev) => {
             const next = { ...prev, description: value };
             if (!editingItem && seoAutoSync.seo_desc) {
                 return applyProductAutoSeo(next, { alias: false, seo_title: false, seo_desc: true });
@@ -584,15 +736,15 @@ const ItemTable = () => {
     };
 
     const handleSeoFieldChange = (field, value) => {
-        setSeoAutoSync(prev => ({ ...prev, [field]: false }));
-        setFormData(prev => ({ ...prev, [field]: value }));
+        setSeoAutoSync((prev) => ({ ...prev, [field]: false }));
+        setFormData((prev) => ({ ...prev, [field]: value }));
     };
 
     const handleGenerateSeoField = (field) => {
         if (!editingItem) {
-            setSeoAutoSync(prev => ({ ...prev, [field]: true }));
+            setSeoAutoSync((prev) => ({ ...prev, [field]: true }));
         }
-        setFormData(prev => applyProductAutoSeo(prev, {
+        setFormData((prev) => applyProductAutoSeo(prev, {
             alias: field === 'alias',
             seo_title: field === 'seo_title',
             seo_desc: field === 'seo_desc'
@@ -604,7 +756,7 @@ const ItemTable = () => {
         if (!editingItem) {
             setSeoAutoSync({ alias: true, seo_title: true, seo_desc: true });
         }
-        setFormData(prev => applyProductAutoSeo(prev, {
+        setFormData((prev) => applyProductAutoSeo(prev, {
             alias: shouldGenerateAlias,
             seo_title: true,
             seo_desc: true
@@ -612,14 +764,11 @@ const ItemTable = () => {
     };
 
     const handleSpecificationChange = (filterNameOrFilter, value) => {
-        let filterName;
-        if (typeof filterNameOrFilter === 'string') {
-            filterName = filterNameOrFilter;
-        } else {
-            filterName = filterNameOrFilter.name;
-        }
+        const filterName = typeof filterNameOrFilter === 'string'
+            ? filterNameOrFilter
+            : filterNameOrFilter.name;
 
-        setFormData(prev => ({
+        setFormData((prev) => ({
             ...prev,
             specifications: {
                 ...prev.specifications,
@@ -633,7 +782,7 @@ const ItemTable = () => {
         const derivedMainCategoryId = getMainCategoryIdForCategory(value, '');
         const currentSpecs = formData.specifications;
 
-        setFormData(prev => {
+        setFormData((prev) => {
             const next = {
                 ...prev,
                 kategoryId: value,
@@ -654,7 +803,7 @@ const ItemTable = () => {
             loadFiltersForCategory(value, currentSpecs);
         } else {
             setFiltersForCategory([]);
-            setFormData(prev => ({ ...prev, specifications: {} }));
+            setFormData((prev) => ({ ...prev, specifications: {} }));
         }
     };
 
@@ -662,21 +811,21 @@ const ItemTable = () => {
         const fileList = Array.from(files || []);
         if (fileList.length === 0) return;
 
-        const newImageObjects = fileList.map(file => ({
+        const newImageObjects = fileList.map((file) => ({
             id: createImageId(),
             url: URL.createObjectURL(file),
             file: file,
             name: file.name
         }));
 
-        setFormData(prev => ({
+        setFormData((prev) => ({
             ...prev,
             images: [...prev.images, ...newImageObjects]
         }));
     };
 
     const reorderImages = (oldIndex, newIndex) => {
-        setFormData(prev => ({
+        setFormData((prev) => ({
             ...prev,
             images: arrayMove(prev.images, oldIndex, newIndex)
         }));
@@ -684,15 +833,11 @@ const ItemTable = () => {
 
     const setMainImage = (index) => {
         if (index === 0) return;
-
-        setFormData(prev => {
+        setFormData((prev) => {
             const newImages = [...prev.images];
             const [selectedImage] = newImages.splice(index, 1);
             newImages.unshift(selectedImage);
-            return {
-                ...prev,
-                images: newImages
-            };
+            return { ...prev, images: newImages };
         });
     };
 
@@ -700,7 +845,7 @@ const ItemTable = () => {
         const file = e.target.files[0];
         if (file) {
             const videoUrl = URL.createObjectURL(file);
-            setFormData(prev => ({
+            setFormData((prev) => ({
                 ...prev,
                 video: file,
                 videoUrl: videoUrl
@@ -717,58 +862,51 @@ const ItemTable = () => {
     };
 
     const removeImage = (index) => {
-        setFormData(prev => {
+        setFormData((prev) => {
             const imageToRemove = prev.images[index];
             if (imageToRemove?.file && imageToRemove.url?.startsWith('blob:')) {
                 URL.revokeObjectURL(imageToRemove.url);
             }
-
             const newImages = [...prev.images];
             newImages.splice(index, 1);
-
-            return {
-                ...prev,
-                images: newImages
-            };
+            return { ...prev, images: newImages };
         });
     };
 
     const getImageSource = (imageObj) => {
-        if (imageObj.file) {
-            return imageObj.url;
-        }
+        if (imageObj.file) return imageObj.url;
         return `${process.env.REACT_APP_API_URL}static/images/${imageObj.url}`;
     };
 
     const fillFormData = (myFormData) => {
         const catId = formData.kategoryId || formData.categoryId || '';
-        myFormData.append("mainKategoryId", formData.mainKategoryId);
-        myFormData.append("kategoryId", catId);
-        myFormData.append("categoryId", catId);
-        myFormData.append("name", formData.name);
-        myFormData.append("alias", (formData.alias || '').trim());
-        myFormData.append("seo_title", (formData.seo_title || '').trim());
-        myFormData.append("seo_desc", (formData.seo_desc || '').trim());
-        myFormData.append("barcode", (formData.barcode || '').trim());
+        myFormData.append('mainKategoryId', formData.mainKategoryId);
+        myFormData.append('kategoryId', catId);
+        myFormData.append('categoryId', catId);
+        myFormData.append('name', formData.name);
+        myFormData.append('alias', (formData.alias || '').trim());
+        myFormData.append('seo_title', (formData.seo_title || '').trim());
+        myFormData.append('seo_desc', (formData.seo_desc || '').trim());
+        myFormData.append('barcode', (formData.barcode || '').trim());
 
-        const imageOrder = formData.images.map(imgObj =>
+        const imageOrder = formData.images.map((imgObj) =>
             imgObj.file ? { type: 'new' } : { type: 'existing', url: imgObj.url }
         );
         myFormData.append('imageOrder', JSON.stringify(imageOrder));
 
-        formData.images.forEach(imgObj => {
+        formData.images.forEach((imgObj) => {
             myFormData.append('imageStrings', imgObj.url);
             if (imgObj.file) {
-                myFormData.append("images", imgObj.file);
+                myFormData.append('images', imgObj.file);
             }
         });
 
-        myFormData.append("video", formData.video);
-        myFormData.append("price", formData.price);
-        myFormData.append("description", formData.description);
-        myFormData.append("specificationsJSONB", JSON.stringify(formData.specifications));
-        myFormData.append("isExist", formData.isExist);
-        myFormData.append("isShowed", formData.isShowed);
+        myFormData.append('video', formData.video);
+        myFormData.append('price', formData.price);
+        myFormData.append('description', formData.description);
+        myFormData.append('specificationsJSONB', JSON.stringify(formData.specifications));
+        myFormData.append('isExist', formData.isExist);
+        myFormData.append('isShowed', formData.isShowed);
     };
 
     const updateFilterAttributeValues = async (newSpecifications) => {
@@ -780,7 +918,6 @@ const ItemTable = () => {
             if (!allFilters || !Array.isArray(allFilters)) return;
 
             const updatePromises = [];
-
             for (const filter of allFilters) {
                 let currentValues = [];
                 if (Array.isArray(filter.attributeValues)) {
@@ -795,29 +932,25 @@ const ItemTable = () => {
 
                 const allValues = new Set(currentValues);
                 const initialSize = allValues.size;
-
                 const newValue = newSpecifications[filter.name];
                 if (newValue !== undefined && newValue !== null && String(newValue).trim() !== '') {
                     allValues.add(String(newValue).trim());
                 }
 
                 if (allValues.size > initialSize) {
-                    const attributeValues = Array.from(allValues);
-                    const targetCatId = filter.categoryId !== undefined && filter.categoryId !== null 
-                        ? filter.categoryId 
+                    const targetCatId = filter.categoryId !== undefined && filter.categoryId !== null
+                        ? filter.categoryId
                         : (filter.kategoryId || currentCatId);
 
-                    const payload = {
+                    updatePromises.push(updateFilter(filter.id, {
                         name: filter.name,
                         buttonType: filter.buttonType,
                         categoryId: Number(targetCatId),
                         kategoryId: Number(targetCatId),
                         addition: filter.addition || '',
-                        attributeValues: attributeValues,
+                        attributeValues: Array.from(allValues),
                         filterIndex: filter.filterIndex
-                    };
-
-                    updatePromises.push(updateFilter(filter.id, payload));
+                    }));
                 }
             }
 
@@ -842,20 +975,16 @@ const ItemTable = () => {
 
             if (!result) return;
 
-            if (editingItem) {
-                setModifiedItems(prev => {
-                    const newState = { ...prev };
-                    delete newState[editingItem.id];
-                    return newState;
-                });
-            }
-
             await updateFilterAttributeValues(formData.specifications);
             closeModal();
             await loadItems();
+            showToast({
+                message: editingItem ? 'Товар обновлён' : 'Товар добавлен',
+                type: 'success'
+            });
         } catch (error) {
             console.error(error);
-            alert("Ошибка при сохранении");
+            showToast({ message: 'Ошибка при сохранении товара', type: 'error' });
         } finally {
             setIsSaving(false);
         }
@@ -876,59 +1005,77 @@ const ItemTable = () => {
 
             await updateFilterAttributeValues(formData.specifications);
             await loadItems();
+            initialSnapshotRef.current = serializeFormSnapshot(formDataRef.current);
+            showToast({ message: 'Товар добавлен, можно продолжать', type: 'success' });
         } catch (error) {
             console.error(error);
-            alert("Ошибка при сохранении");
+            showToast({ message: 'Ошибка при сохранении товара', type: 'error' });
         } finally {
             setIsSaving(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm('Вы действительно хотите удалить данный товар?')) {
-            setIsSaving(true);
-            try {
-                const itemToDelete = items.find(item => item.id === id);
-                await deleteItemById(id);
+        const itemToDelete = items.find((item) => item.id === id);
+        const ok = await confirm({
+            title: 'Удалить товар?',
+            message: itemToDelete?.name
+                ? `«${itemToDelete.name}» будет удалён из каталога без возможности восстановления.`
+                : 'Товар будет удалён без возможности восстановления.',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger'
+        });
+        if (!ok) return;
 
-                const itemCatId = itemToDelete ? (itemToDelete.categoryId || itemToDelete.kategoryId) : null;
-                if (itemToDelete && itemToDelete.specificationsJSONB && itemCatId) {
-                    const categoryItems = items.filter(item => item.id !== id && (item.categoryId === itemCatId || item.kategoryId === itemCatId));
-                    const allFilters = await fetchAllFiltersByCategoryId(itemCatId);
+        setIsSaving(true);
+        try {
+            await deleteItemById(id);
 
-                    if (allFilters && Array.isArray(allFilters)) {
-                        for (const filter of allFilters) {
-                            const allValues = new Set();
-                            categoryItems.forEach(item => {
-                                if (item.specificationsJSONB && item.specificationsJSONB[filter.name]) {
-                                    allValues.add(item.specificationsJSONB[filter.name]);
-                                }
-                            });
-                            const attributeValues = Array.from(allValues);
-                            const targetCatId = filter.categoryId !== undefined && filter.categoryId !== null 
-                                ? filter.categoryId 
-                                : (filter.kategoryId || itemCatId);
+            const itemCatId = itemToDelete ? (itemToDelete.categoryId || itemToDelete.kategoryId) : null;
+            if (itemToDelete && itemToDelete.specificationsJSONB && itemCatId) {
+                const categoryItems = items.filter(
+                    (item) => item.id !== id && (item.categoryId === itemCatId || item.kategoryId === itemCatId)
+                );
+                const allFilters = await fetchAllFiltersByCategoryId(itemCatId);
 
-                            const payload = {
-                                name: filter.name,
-                                buttonType: filter.buttonType,
-                                categoryId: Number(targetCatId),
-                                kategoryId: Number(targetCatId),
-                                addition: filter.addition || '',
-                                attributeValues: attributeValues,
-                                filterIndex: filter.filterIndex
-                            };
-                            await updateFilter(filter.id, payload);
-                        }
+                if (allFilters && Array.isArray(allFilters)) {
+                    for (const filter of allFilters) {
+                        const allValues = new Set();
+                        categoryItems.forEach((item) => {
+                            if (item.specificationsJSONB && item.specificationsJSONB[filter.name]) {
+                                allValues.add(item.specificationsJSONB[filter.name]);
+                            }
+                        });
+                        const targetCatId = filter.categoryId !== undefined && filter.categoryId !== null
+                            ? filter.categoryId
+                            : (filter.kategoryId || itemCatId);
+
+                        await updateFilter(filter.id, {
+                            name: filter.name,
+                            buttonType: filter.buttonType,
+                            categoryId: Number(targetCatId),
+                            kategoryId: Number(targetCatId),
+                            addition: filter.addition || '',
+                            attributeValues: Array.from(allValues),
+                            filterIndex: filter.filterIndex
+                        });
                     }
                 }
-                await loadItems();
-            } catch (error) {
-                console.error(error);
-                alert("Ошибка при удалении");
-            } finally {
-                setIsSaving(false);
             }
+            setSelectedItemIds((prev) => {
+                if (!prev.has(id)) return prev;
+                const next = new Set(prev);
+                next.delete(id);
+                return next;
+            });
+            await loadItems();
+            showToast({ message: 'Товар удалён', type: 'success' });
+        } catch (error) {
+            console.error(error);
+            showToast({ message: 'Ошибка при удалении товара', type: 'error' });
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -943,31 +1090,32 @@ const ItemTable = () => {
                     type="checkbox"
                     className="row-checkbox"
                     checked={isAllSelected}
-                    ref={el => { if (el) el.indeterminate = isPartiallySelected; }}
+                    ref={(el) => { if (el) el.indeterminate = isPartiallySelected; }}
                     onChange={handleToggleSelectAll}
                     title="Выбрать все"
+                    aria-label="Выбрать все товары"
                 />
             ),
-            width: '45px',
+            width: '42px',
             align: 'center'
         },
-        { label: 'Категория', sortKey: 'categoryId' },
-        { label: 'Фото', width: '100px' },
-        { label: 'Название / Артикул', sortKey: 'name' },
-        { label: 'Цена', sortKey: 'price', width: '145px' },
-        { label: 'Наличие', width: '110px' },
-        { label: 'Показан', width: '110px' },
-        { label: 'Действия', align: 'right', width: '250px' }
+        { label: 'Категория', sortKey: 'categoryId', width: '170px' },
+        { label: 'Фото', width: '74px' },
+        { label: 'Название и артикул', sortKey: 'name' },
+        { label: 'Цена', sortKey: 'price', width: '150px' },
+        { label: 'Наличие', width: '96px' },
+        { label: 'Показан', width: '96px' },
+        { label: 'Действия', align: 'right', width: '124px' }
     ];
 
-    const selectedItemsList = items.filter(i => selectedItemIds.has(i.id));
+    const selectedItemsList = items.filter((i) => selectedItemIds.has(i.id));
 
     const selectedSubCat = allCategories.find(
-        c => String(c.id) === String(formData.kategoryId || formData.categoryId)
+        (c) => String(c.id) === String(formData.kategoryId || formData.categoryId)
     );
     const resolvedMainCatId = getMainCategoryIdForCategory(selectedSubCat?.id, formData.mainKategoryId);
     const selectedMainCat = mainCategories.find(
-        m => String(m.id) === String(resolvedMainCatId)
+        (m) => String(m.id) === String(resolvedMainCatId)
     );
     const productPathParts = [selectedMainCat?.alias, selectedSubCat?.alias].filter(Boolean);
     const productUrlPrefix = productPathParts.length > 0
@@ -977,120 +1125,121 @@ const ItemTable = () => {
     return (
         <div className="admin-page-container admin-item-editor">
             <AdminPageHeader
-                title="Товары каталога"
+                title="Товары"
                 count={filteredItems.length}
                 searchTerm={searchTerm}
                 onSearch={handleSearch}
-                searchPlaceholder="Поиск товара по названию..."
+                searchPlaceholder="Поиск по названию или артикулу..."
                 onAdd={openAddModal}
                 addButtonText="Добавить товар"
-                hasChanges={hasChanges}
-                isSaving={isSaving}
-                onApplyChanges={handleApplyChanges}
-                onCancelChanges={cancelChanges}
                 extraActions={
-                    <div className="table-header-extra-buttons">
+                    <div className="more-actions-dropdown" ref={moreMenuRef}>
                         <button
                             type="button"
-                            className="btn-export-excel"
-                            onClick={() => setIsExportModalOpen(true)}
-                            title="Выгрузить товары в Excel (.xlsx)"
+                            className={`btn-more-actions ${isMoreMenuOpen ? 'open' : ''}`}
+                            onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+                            aria-expanded={isMoreMenuOpen}
+                            aria-haspopup="menu"
+                            title="Дополнительные инструменты"
                         >
-                            <FiDownload />
-                            <span>Экспорт в Excel</span>
+                            <FiMoreHorizontal />
+                            <span>Ещё</span>
                         </button>
-                        <button
-                            type="button"
-                            className="btn-import-excel"
-                            onClick={() => setIsImportModalOpen(true)}
-                            title="Импорт товаров и обновление цен/наличия из Excel (.xlsx, .csv)"
-                        >
-                            <FiUpload />
-                            <span>Импорт из Excel</span>
-                        </button>
+
+                        {isMoreMenuOpen && (
+                            <div className="more-actions-menu" role="menu">
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="more-menu-item"
+                                    onClick={() => {
+                                        setIsMoreMenuOpen(false);
+                                        openQuickAddModal();
+                                    }}
+                                >
+                                    <FiZap className="menu-item-icon" />
+                                    <div className="menu-item-text">
+                                        <span className="item-title">Быстрое добавление</span>
+                                        <span className="item-hint">Табличный ввод и загрузка из папок</span>
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="more-menu-item"
+                                    onClick={() => {
+                                        setIsMoreMenuOpen(false);
+                                        setIsImportModalOpen(true);
+                                    }}
+                                >
+                                    <FiUpload className="menu-item-icon" />
+                                    <div className="menu-item-text">
+                                        <span className="item-title">Импорт из Excel</span>
+                                        <span className="item-hint">Загрузка товаров и цен из .xlsx</span>
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="more-menu-item"
+                                    onClick={() => {
+                                        setIsMoreMenuOpen(false);
+                                        setIsExportModalOpen(true);
+                                    }}
+                                >
+                                    <FiDownload className="menu-item-icon" />
+                                    <div className="menu-item-text">
+                                        <span className="item-title">Экспорт в Excel</span>
+                                        <span className="item-hint">Выгрузка по выбранным категориям</span>
+                                    </div>
+                                </button>
+                            </div>
+                        )}
                     </div>
                 }
             >
+                <div className="status-segmented" role="tablist" aria-label="Фильтр по статусу">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === 'all'}
+                        className={`segmented-item ${statusFilter === 'all' ? 'active' : ''}`}
+                        onClick={() => setStatusFilter('all')}
+                    >
+                        Все
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === 'outOfStock'}
+                        className={`segmented-item ${statusFilter === 'outOfStock' ? 'active' : ''}`}
+                        onClick={() => setStatusFilter('outOfStock')}
+                    >
+                        Нет в наличии
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === 'hidden'}
+                        className={`segmented-item ${statusFilter === 'hidden' ? 'active' : ''}`}
+                        onClick={() => setStatusFilter('hidden')}
+                    >
+                        Скрытые
+                    </button>
+                </div>
+
                 <select
                     value={selectedFilterCategory}
                     onChange={handleFilterCategoryChange}
                     className="admin-form-select"
+                    aria-label="Фильтр по категории"
                 >
                     <option value="">Все категории</option>
-                    {sortedSubCategories.map(cat => (
+                    {sortedSubCategories.map((cat) => (
                         <option key={cat.id} value={cat.id}>{(cat.name || '').trim()}</option>
                     ))}
                 </select>
             </AdminPageHeader>
-
-            {/* Плавающая панель массовых действий с выбранными товарами */}
-            {selectedItemIds.size > 0 && (
-                <div className="admin-bulk-toolbar">
-                    <div className="bulk-selection-info">
-                        Выбрано: <strong>{selectedItemIds.size}</strong> из {filteredItems.length} товаров
-                    </div>
-                    <div className="bulk-toolbar-actions">
-                        <div className="bulk-group">
-                            <span className="bulk-group-label">В наличии:</span>
-                            <button
-                                type="button"
-                                className="btn-bulk-action in-stock"
-                                onClick={() => handleBulkSetStock(true)}
-                                title="Сделать все выбранные товары «В наличии»"
-                            >
-                                ✓ В наличии
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-bulk-action out-stock"
-                                onClick={() => handleBulkSetStock(false)}
-                                title="Снять все выбранные товары с наличия"
-                            >
-                                ✕ Нет в наличии
-                            </button>
-                        </div>
-
-                        <div className="bulk-group">
-                            <span className="bulk-group-label">Видимость:</span>
-                            <button
-                                type="button"
-                                className="btn-bulk-action show"
-                                onClick={() => handleBulkSetVisibility(true)}
-                                title="Отображать все выбранные товары на сайте"
-                            >
-                                👁 Отображать
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-bulk-action hide"
-                                onClick={() => handleBulkSetVisibility(false)}
-                                title="Скрыть все выбранные товары с сайта"
-                            >
-                                👁‍🗨 Скрыть
-                            </button>
-                        </div>
-
-                        <button
-                            type="button"
-                            className="btn-bulk-action price"
-                            onClick={() => setIsBulkPriceModalOpen(true)}
-                        >
-                            <FiDollarSign />
-                            <span>Изменить цены...</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            className="btn-bulk-clear"
-                            onClick={handleDeselectAll}
-                            title="Снять выбор"
-                        >
-                            <FiX />
-                            <span>Снять выбор</span>
-                        </button>
-                    </div>
-                </div>
-            )}
 
             <AdminTable
                 columns={COLUMNS}
@@ -1098,18 +1247,17 @@ const ItemTable = () => {
                 sortConfig={sortConfig}
                 onSort={requestSort}
                 getSortIndicator={getSortIndicator}
-                isLoading={isSaving}
+                isLoading={isInitialLoading}
                 emptyMessage="Товары не найдены"
                 renderRow={(item) => (
                     <ItemTableRow
                         key={item.id}
                         item={item}
-                        modifiedItem={modifiedItems[item.id]}
                         isSelected={selectedItemIds.has(item.id)}
                         onToggleSelect={handleToggleSelect}
-                        getMainCategoryName={getMainCategoryName}
                         getCategoryName={getCategoryName}
-                        handleQuickEdit={handleQuickEdit}
+                        onInlineToggle={handleInlineToggle}
+                        onInlinePriceCommit={handleInlinePriceCommit}
                         openEditModal={openEditModal}
                         openDuplicateModal={openDuplicateModal}
                         handleDelete={handleDelete}
@@ -1117,8 +1265,78 @@ const ItemTable = () => {
                 )}
             />
 
+            {selectedItemIds.size > 0 && (
+                <div className="admin-bulk-dock" role="region" aria-label="Массовые действия">
+                    <span className="bulk-selection-count">
+                        Выбрано: <strong>{selectedItemIds.size}</strong>
+                    </span>
+
+                    <div className="bulk-divider" />
+
+                    <div className="bulk-actions-row">
+                        <button
+                            type="button"
+                            className="btn-bulk-pill"
+                            onClick={() => handleBulkSetStock(true)}
+                            title="Отметить выбранные товары как «В наличии»"
+                        >
+                            <FiCheck />
+                            <span>В наличии</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-bulk-pill"
+                            onClick={() => handleBulkSetStock(false)}
+                            title="Снять выбранные товары с наличия"
+                        >
+                            <FiSlash />
+                            <span>Нет в наличии</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-bulk-pill"
+                            onClick={() => handleBulkSetVisibility(true)}
+                            title="Показывать выбранные товары на сайте"
+                        >
+                            <FiEye />
+                            <span>Показать</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-bulk-pill"
+                            onClick={() => handleBulkSetVisibility(false)}
+                            title="Скрыть выбранные товары с сайта"
+                        >
+                            <FiEyeOff />
+                            <span>Скрыть</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-bulk-pill is-accent"
+                            onClick={() => setIsBulkPriceModalOpen(true)}
+                        >
+                            <FiDollarSign />
+                            <span>Цены…</span>
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="btn-bulk-clear"
+                        onClick={handleDeselectAll}
+                        title="Снять выделение"
+                        aria-label="Снять выделение"
+                    >
+                        <FiX />
+                    </button>
+                </div>
+            )}
+
             <ItemModal
                 isModalOpen={isModalOpen}
+                isMinimized={itemModalControl.isMinimized}
+                onMinimize={itemModalControl.minimize}
+                portalTarget={itemModalControl.portalTarget}
                 confirmAndCloseModal={confirmAndCloseModal}
                 editingItem={editingItem}
                 formData={formData}
@@ -1148,7 +1366,6 @@ const ItemTable = () => {
                 onGenerateAllSeo={handleGenerateAllSeo}
             />
 
-            {/* Модальное окно гибкого экспорта по категориям */}
             <ItemExportModal
                 isOpen={isExportModalOpen}
                 onClose={() => setIsExportModalOpen(false)}
@@ -1158,7 +1375,6 @@ const ItemTable = () => {
                 currentFilteredItems={filteredItems}
             />
 
-            {/* Модальное окно импорта товаров и обновления данных */}
             <ItemImportModal
                 isOpen={isImportModalOpen}
                 onClose={() => setIsImportModalOpen(false)}
@@ -1166,7 +1382,21 @@ const ItemTable = () => {
                 onImportSuccess={loadItems}
             />
 
-            {/* Модальное окно массового изменения цен */}
+            <ItemQuickAddModal
+                isOpen={isQuickAddModalOpen}
+                isMinimized={quickAddModalControl.isMinimized}
+                onMinimize={quickAddModalControl.minimize}
+                portalTarget={quickAddModalControl.portalTarget}
+                refreshToken={quickAddRefreshToken}
+                closeRequestRef={quickAddCloseRef}
+                onClose={() => setIsQuickAddModalOpen(false)}
+                categories={sortedSubCategories}
+                mainCategories={mainCategories}
+                allCategories={allCategories}
+                existingAliases={items.map((i) => i.alias).filter(Boolean)}
+                onSuccess={loadItems}
+            />
+
             <ItemBulkPriceModal
                 isOpen={isBulkPriceModalOpen}
                 onClose={() => setIsBulkPriceModalOpen(false)}
@@ -1174,8 +1404,7 @@ const ItemTable = () => {
                 onApplyPrices={handleApplyBulkPrices}
             />
 
-            {/* Глобальный лоадер */}
-            <Loader isVisible={isSaving} text="Синхронизация с сервером..." />
+            <Loader isVisible={isSaving} text="Сохранение..." />
         </div>
     );
 };

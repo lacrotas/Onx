@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import {
     FiUpload,
@@ -10,22 +10,10 @@ import {
     FiCheck
 } from 'react-icons/fi';
 import { bulkUpdateItems } from '../../../../../http/itemApi';
+import { isFileDragEvent } from '../../utils/imageDropUtils';
+import { parseBooleanValue } from '../../utils/productImportHelpers';
 import './ItemImportModal.scss';
 
-// Вспомогательная функция нормализации boolean значений из Excel
-const parseBooleanValue = (val) => {
-    if (val === undefined || val === null || val === '') return null;
-    const str = String(val).toLowerCase().trim();
-    if (['да', 'yes', 'true', '1', '+', 'в наличии', 'отображается', 'активен'].includes(str)) {
-        return true;
-    }
-    if (['нет', 'no', 'false', '0', '-', 'нет в наличии', 'скрыт', 'не отображается'].includes(str)) {
-        return false;
-    }
-    return null;
-};
-
-// Вспомогательная функция поиска ключа в строке объекта без учета регистра и пробелов
 const findValueByKeys = (row, possibleKeys) => {
     const rowKeys = Object.keys(row);
     for (const key of possibleKeys) {
@@ -51,6 +39,7 @@ const ItemImportModal = ({
     const [isParsing, setIsParsing] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
     const [parseError, setParseError] = useState('');
+    const [isExcelDragOver, setIsExcelDragOver] = useState(false);
 
     // Настройки импорта (что обновлять)
     const [updateStock, setUpdateStock] = useState(true);
@@ -61,17 +50,27 @@ const ItemImportModal = ({
     // Статистика и сопоставление
     const [diffResults, setDiffResults] = useState(null);
 
+    const activeChangesCount = useMemo(() => {
+        if (!diffResults?.matchedItems) return 0;
+        return diffResults.matchedItems.filter(({ changes }) => {
+            if (updatePrice && changes.price) return true;
+            if (updateStock && changes.isExist) return true;
+            if (updateVisibility && changes.isShowed) return true;
+            if (updateBarcode && changes.barcode) return true;
+            return false;
+        }).length;
+    }, [diffResults, updatePrice, updateStock, updateVisibility, updateBarcode]);
+
     if (!isOpen) return null;
 
-    // Сброс состояния
     const handleReset = () => {
         setFileName('');
         setDiffResults(null);
         setParseError('');
+        setIsExcelDragOver(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
-    // Скачивание файла-шаблона
     const handleDownloadTemplate = () => {
         const templateData = [
             {
@@ -107,9 +106,7 @@ const ItemImportModal = ({
         XLSX.writeFile(workbook, 'Шаблон_импорта_товаров_ONX.xlsx');
     };
 
-    // Чтение и парсинг файла
-    const handleFileChange = (e) => {
-        const selectedFile = e.target.files?.[0];
+    const processSpreadsheetFile = (selectedFile) => {
         if (!selectedFile) return;
 
         setFileName(selectedFile.name);
@@ -148,12 +145,25 @@ const ItemImportModal = ({
         reader.readAsArrayBuffer(selectedFile);
     };
 
-    // Анализ строк и формирование сопоставления с каталогом
-    const analyzeAndBuildDiff = (rows) => {
-        // Создаем быстрый индекс поиска ТОЛЬКО по ID
-        const catalogById = new Map();
+    const handleFileChange = (e) => {
+        const selectedFile = e.target.files?.[0];
+        processSpreadsheetFile(selectedFile);
+    };
 
-        catalogItems.forEach(item => {
+    const handleExcelDrop = (e) => {
+        if (!isFileDragEvent(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsExcelDragOver(false);
+        const file = e.dataTransfer?.files?.[0];
+        if (file) {
+            processSpreadsheetFile(file);
+        }
+    };
+
+    const analyzeAndBuildDiff = (rows) => {
+        const catalogById = new Map();
+        catalogItems.forEach((item) => {
             catalogById.set(Number(item.id), item);
         });
 
@@ -168,7 +178,6 @@ const ItemImportModal = ({
             const rawStock = findValueByKeys(row, ['в наличии', 'наличие', 'в наличии (да/нет)', 'isexist', 'статус наличия']);
             const rawShowed = findValueByKeys(row, ['отображается на сайте', 'отображается', 'видимость', 'isshowed', 'показывать']);
 
-            // Проверка обязательного поля ID
             if (rawId === null || rawId === undefined || String(rawId).trim() === '') {
                 unmatchedRows.push({
                     rowIndex: index + 2,
@@ -192,9 +201,7 @@ const ItemImportModal = ({
                 return;
             }
 
-            // Сверка строго по ID (не по названию, т.к. названия могут повторяться)
             const foundItem = catalogById.get(idNum);
-
             if (!foundItem) {
                 unmatchedRows.push({
                     rowIndex: index + 2,
@@ -206,73 +213,54 @@ const ItemImportModal = ({
                 return;
             }
 
-            const matchType = 'ID';
-
-            // Анализируем предлагаемые изменения
             const changes = {};
             let hasAnyChange = false;
 
-            // 1. Цена
             if (rawPrice !== null && rawPrice !== '') {
                 const newPriceNum = parseFloat(String(rawPrice).replace(',', '.'));
                 if (!isNaN(newPriceNum)) {
                     const currentPriceNum = parseFloat(foundItem.price) || 0;
                     if (Math.abs(newPriceNum - currentPriceNum) > 0.001) {
-                        changes.price = {
-                            from: currentPriceNum,
-                            to: newPriceNum
-                        };
+                        changes.price = { from: currentPriceNum, to: newPriceNum };
                         hasAnyChange = true;
                     }
                 }
             }
 
-            // 2. В наличии
             if (rawStock !== null) {
                 const newStockBool = parseBooleanValue(rawStock);
                 if (newStockBool !== null) {
                     const currentStockBool = Boolean(foundItem.isExist);
                     if (newStockBool !== currentStockBool) {
-                        changes.isExist = {
-                            from: currentStockBool,
-                            to: newStockBool
-                        };
+                        changes.isExist = { from: currentStockBool, to: newStockBool };
                         hasAnyChange = true;
                     }
                 }
             }
 
-            // 3. Отображается на сайте
             if (rawShowed !== null) {
                 const newShowedBool = parseBooleanValue(rawShowed);
                 if (newShowedBool !== null) {
                     const currentShowedBool = Boolean(foundItem.isShowed);
                     if (newShowedBool !== currentShowedBool) {
-                        changes.isShowed = {
-                            from: currentShowedBool,
-                            to: newShowedBool
-                        };
+                        changes.isShowed = { from: currentShowedBool, to: newShowedBool };
                         hasAnyChange = true;
                     }
                 }
             }
 
-            // 4. Штрихкод
             if (rawBarcode !== null && String(rawBarcode).trim()) {
                 const newBarcodeStr = String(rawBarcode).trim();
                 const currentBarcodeStr = foundItem.barcode ? String(foundItem.barcode).trim() : '';
                 if (newBarcodeStr !== currentBarcodeStr) {
-                    changes.barcode = {
-                        from: currentBarcodeStr || '—',
-                        to: newBarcodeStr
-                    };
+                    changes.barcode = { from: currentBarcodeStr || '—', to: newBarcodeStr };
                     hasAnyChange = true;
                 }
             }
 
             matchedItems.push({
                 item: foundItem,
-                matchType,
+                matchType: 'ID',
                 changes,
                 hasAnyChange
             });
@@ -285,13 +273,10 @@ const ItemImportModal = ({
         });
     };
 
-    // Применение изменений
     const handleApplyImport = async () => {
         if (!diffResults || !diffResults.matchedItems) return;
 
-        // Фильтруем элементы, у которых есть включенные изменения
         const payloadItems = [];
-
         diffResults.matchedItems.forEach(({ item, changes }) => {
             const itemUpdate = { id: item.id };
             let needsUpdate = false;
@@ -341,25 +326,16 @@ const ItemImportModal = ({
         }
     };
 
-    // Подсчет активных изменений с учетом галочек
-    const activeChangesCount = diffResults?.matchedItems?.filter(({ changes }) => {
-        if (updatePrice && changes.price) return true;
-        if (updateStock && changes.isExist) return true;
-        if (updateVisibility && changes.isShowed) return true;
-        if (updateBarcode && changes.barcode) return true;
-        return false;
-    }).length || 0;
-
     return (
         <div className="modal-overlay" onClick={onClose}>
-            <div className="modal-content-import" onClick={e => e.stopPropagation()}>
+            <div className="modal-content-import" onClick={(e) => e.stopPropagation()}>
                 <div className="modal-header">
                     <div className="header-icon-title">
                         <FiUpload className="header-icon" />
                         <div>
                             <h2>Импорт и массовое обновление товаров</h2>
                             <p className="modal-subtitle">
-                                Загрузка прайс-листов Excel (.xlsx, .csv) с обновлением цен, наличия, видимости и артикулов
+                                Загрузка прайс-листов Excel (.xlsx, .csv) с обновлением цен, наличия, видимости и артикулов по ID
                             </p>
                         </div>
                     </div>
@@ -369,7 +345,6 @@ const ItemImportModal = ({
                 </div>
 
                 <div className="import-body">
-                    {/* Шаг 1: Загрузка файла или скачивание шаблона */}
                     {!diffResults && (
                         <div className="upload-stage">
                             <div className="template-download-card">
@@ -387,8 +362,28 @@ const ItemImportModal = ({
                             </div>
 
                             <div
-                                className="dropzone-box"
+                                className={`dropzone-box ${isExcelDragOver ? 'is-drag-over' : ''}`}
                                 onClick={() => fileInputRef.current?.click()}
+                                onDragEnter={(e) => {
+                                    if (!isFileDragEvent(e)) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setIsExcelDragOver(true);
+                                }}
+                                onDragOver={(e) => {
+                                    if (!isFileDragEvent(e)) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }}
+                                onDragLeave={(e) => {
+                                    if (!isFileDragEvent(e)) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                                        setIsExcelDragOver(false);
+                                    }
+                                }}
+                                onDrop={handleExcelDrop}
                             >
                                 <input
                                     type="file"
@@ -422,10 +417,8 @@ const ItemImportModal = ({
                         </div>
                     )}
 
-                    {/* Шаг 2: Результаты анализа и предварительный просмотр */}
                     {diffResults && (
                         <div className="preview-stage">
-                            {/* Панель загруженного файла */}
                             <div className="file-status-bar">
                                 <div className="file-info">
                                     <FiFileText className="file-icon" />
@@ -437,7 +430,6 @@ const ItemImportModal = ({
                                 </button>
                             </div>
 
-                            {/* Карточки статистики */}
                             <div className="stats-row">
                                 <div className="stat-card">
                                     <span className="stat-num">{diffResults.totalRows}</span>
@@ -457,7 +449,6 @@ const ItemImportModal = ({
                                 </div>
                             </div>
 
-                            {/* Переключатели обновляемых параметров */}
                             <div className="options-panel">
                                 <label className="panel-title">Выберите параметры для обновления:</label>
                                 <div className="options-checkboxes">
@@ -465,7 +456,7 @@ const ItemImportModal = ({
                                         <input
                                             type="checkbox"
                                             checked={updateStock}
-                                            onChange={e => setUpdateStock(e.target.checked)}
+                                            onChange={(e) => setUpdateStock(e.target.checked)}
                                         />
                                         <span>Статус «В наличии»</span>
                                     </label>
@@ -474,7 +465,7 @@ const ItemImportModal = ({
                                         <input
                                             type="checkbox"
                                             checked={updateVisibility}
-                                            onChange={e => setUpdateVisibility(e.target.checked)}
+                                            onChange={(e) => setUpdateVisibility(e.target.checked)}
                                         />
                                         <span>Видимость «Отображается на сайте»</span>
                                     </label>
@@ -483,7 +474,7 @@ const ItemImportModal = ({
                                         <input
                                             type="checkbox"
                                             checked={updatePrice}
-                                            onChange={e => setUpdatePrice(e.target.checked)}
+                                            onChange={(e) => setUpdatePrice(e.target.checked)}
                                         />
                                         <span>Цены</span>
                                     </label>
@@ -492,14 +483,13 @@ const ItemImportModal = ({
                                         <input
                                             type="checkbox"
                                             checked={updateBarcode}
-                                            onChange={e => setUpdateBarcode(e.target.checked)}
+                                            onChange={(e) => setUpdateBarcode(e.target.checked)}
                                         />
                                         <span>Артикул</span>
                                     </label>
                                 </div>
                             </div>
 
-                            {/* Таблица предпросмотра изменений */}
                             <div className="diff-table-container">
                                 <table className="diff-table">
                                     <thead>
@@ -513,94 +503,88 @@ const ItemImportModal = ({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {diffResults.matchedItems.slice(0, 100).map(({ item, matchType, changes }) => {
-                                            return (
-                                                <tr key={item.id}>
-                                                    <td className="item-name-cell">
-                                                        <div className="item-title">{item.name}</div>
-                                                        <div className="item-meta">
-                                                            <span>ID: {item.id}</span>
-                                                            {item.barcode && <span> • Арт: {item.barcode}</span>}
-                                                        </div>
-                                                    </td>
+                                        {diffResults.matchedItems.slice(0, 100).map(({ item, matchType, changes }) => (
+                                            <tr key={item.id}>
+                                                <td className="item-name-cell">
+                                                    <div className="item-title">{item.name}</div>
+                                                    <div className="item-meta">
+                                                        <span>ID: {item.id}</span>
+                                                        {item.barcode && <span> • Арт: {item.barcode}</span>}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span className="badge-match">{matchType}</span>
+                                                </td>
+
+                                                {updatePrice && (
                                                     <td>
-                                                        <span className="badge-match">{matchType}</span>
+                                                        {changes.price ? (
+                                                            <div className="change-badge price-change">
+                                                                <span className="val-old">{changes.price.from} BYN</span>
+                                                                <span className="arrow">➔</span>
+                                                                <span className="val-new">{changes.price.to} BYN</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="val-no-change">{item.price || 0} BYN</span>
+                                                        )}
                                                     </td>
+                                                )}
 
-                                                    {/* Цена */}
-                                                    {updatePrice && (
-                                                        <td>
-                                                            {changes.price ? (
-                                                                <div className="change-badge price-change">
-                                                                    <span className="val-old">{changes.price.from} ₽</span>
-                                                                    <span className="arrow">➔</span>
-                                                                    <span className="val-new">{changes.price.to} ₽</span>
-                                                                </div>
-                                                            ) : (
-                                                                <span className="val-no-change">{item.price || 0} ₽</span>
-                                                            )}
-                                                        </td>
-                                                    )}
-
-                                                    {/* В наличии */}
-                                                    {updateStock && (
-                                                        <td>
-                                                            {changes.isExist ? (
-                                                                <div className="change-badge stock-change">
-                                                                    <span className={`status-tag ${changes.isExist.from ? 'yes' : 'no'}`}>
-                                                                        {changes.isExist.from ? 'Да' : 'Нет'}
-                                                                    </span>
-                                                                    <span className="arrow">➔</span>
-                                                                    <span className={`status-tag ${changes.isExist.to ? 'yes' : 'no'}`}>
-                                                                        {changes.isExist.to ? 'Да' : 'Нет'}
-                                                                    </span>
-                                                                </div>
-                                                            ) : (
-                                                                <span className={`status-tag ${item.isExist ? 'yes' : 'no'}`}>
-                                                                    {item.isExist ? 'Да' : 'Нет'}
+                                                {updateStock && (
+                                                    <td>
+                                                        {changes.isExist ? (
+                                                            <div className="change-badge stock-change">
+                                                                <span className={`status-tag ${changes.isExist.from ? 'yes' : 'no'}`}>
+                                                                    {changes.isExist.from ? 'Да' : 'Нет'}
                                                                 </span>
-                                                            )}
-                                                        </td>
-                                                    )}
-
-                                                    {/* Видимость */}
-                                                    {updateVisibility && (
-                                                        <td>
-                                                            {changes.isShowed ? (
-                                                                <div className="change-badge visibility-change">
-                                                                    <span className={`status-tag ${changes.isShowed.from ? 'yes' : 'no'}`}>
-                                                                        {changes.isShowed.from ? 'Виден' : 'Скрыт'}
-                                                                    </span>
-                                                                    <span className="arrow">➔</span>
-                                                                    <span className={`status-tag ${changes.isShowed.to ? 'yes' : 'no'}`}>
-                                                                        {changes.isShowed.to ? 'Виден' : 'Скрыт'}
-                                                                    </span>
-                                                                </div>
-                                                            ) : (
-                                                                <span className={`status-tag ${item.isShowed ? 'yes' : 'no'}`}>
-                                                                    {item.isShowed ? 'Виден' : 'Скрыт'}
+                                                                <span className="arrow">➔</span>
+                                                                <span className={`status-tag ${changes.isExist.to ? 'yes' : 'no'}`}>
+                                                                    {changes.isExist.to ? 'Да' : 'Нет'}
                                                                 </span>
-                                                            )}
-                                                        </td>
-                                                    )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className={`status-tag ${item.isExist ? 'yes' : 'no'}`}>
+                                                                {item.isExist ? 'Да' : 'Нет'}
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                )}
 
-                                                    {/* Штрихкод */}
-                                                    {updateBarcode && (
-                                                        <td>
-                                                            {changes.barcode ? (
-                                                                <div className="change-badge barcode-change">
-                                                                    <span className="val-old">{changes.barcode.from}</span>
-                                                                    <span className="arrow">➔</span>
-                                                                    <span className="val-new">{changes.barcode.to}</span>
-                                                                </div>
-                                                            ) : (
-                                                                <span className="val-no-change">{item.barcode || '—'}</span>
-                                                            )}
-                                                        </td>
-                                                    )}
-                                                </tr>
-                                            );
-                                        })}
+                                                {updateVisibility && (
+                                                    <td>
+                                                        {changes.isShowed ? (
+                                                            <div className="change-badge visibility-change">
+                                                                <span className={`status-tag ${changes.isShowed.from ? 'yes' : 'no'}`}>
+                                                                    {changes.isShowed.from ? 'Виден' : 'Скрыт'}
+                                                                </span>
+                                                                <span className="arrow">➔</span>
+                                                                <span className={`status-tag ${changes.isShowed.to ? 'yes' : 'no'}`}>
+                                                                    {changes.isShowed.to ? 'Виден' : 'Скрыт'}
+                                                                </span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className={`status-tag ${item.isShowed ? 'yes' : 'no'}`}>
+                                                                {item.isShowed ? 'Виден' : 'Скрыт'}
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                )}
+
+                                                {updateBarcode && (
+                                                    <td>
+                                                        {changes.barcode ? (
+                                                            <div className="change-badge barcode-change">
+                                                                <span className="val-old">{changes.barcode.from}</span>
+                                                                <span className="arrow">➔</span>
+                                                                <span className="val-new">{changes.barcode.to}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="val-no-change">{item.barcode || '—'}</span>
+                                                        )}
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                                 {diffResults.matchedItems.length > 100 && (
@@ -610,7 +594,6 @@ const ItemImportModal = ({
                                 )}
                             </div>
 
-                            {/* Несопоставленные строки */}
                             {diffResults.unmatchedRows.length > 0 && (
                                 <div className="unmatched-notice">
                                     <FiAlertTriangle className="notice-icon" />
@@ -638,7 +621,6 @@ const ItemImportModal = ({
                     )}
                 </div>
 
-                {/* Подвал */}
                 <div className="modal-footer">
                     <button type="button" className="btn-cancel" onClick={onClose} disabled={isApplying}>
                         Отмена

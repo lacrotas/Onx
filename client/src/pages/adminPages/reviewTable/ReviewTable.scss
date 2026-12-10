@@ -2,40 +2,113 @@
 
 .admin-reviews-view {
     .review-filter-tabs {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        background: $admin-bg-input;
-        padding: 4px;
-        border-radius: $admin-radius-md;
-        border: 1px solid $admin-border;
+        @include apple-segmented-control;
 
         .tab-btn {
-            background: transparent;
-            border: none;
-            padding: 6px 12px;
-            border-radius: $admin-radius-sm;
-            font-size: 12.5px;
-            font-weight: 500;
+            @include apple-segmented-item;
+
+            &.complaints.active {
+                color: $admin-danger;
+            }
+        }
+    }
+
+    .review-id-cell {
+        color: $admin-text-muted;
+        font-weight: 500;
+    }
+
+    .review-product-cell {
+        font-weight: 500;
+        color: $admin-text-main;
+    }
+
+    .review-author-cell {
+        color: $admin-text-main;
+    }
+
+    .review-mark-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-weight: 600;
+
+        &.is-good {
+            color: $admin-warning;
+        }
+
+        &.is-low {
+            color: $admin-danger;
+        }
+    }
+
+    .review-text-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        max-width: 380px;
+
+        .review-label {
+            font-size: 13.5px;
+            color: $admin-text-main;
+        }
+
+        .review-description {
+            font-size: 13px;
             color: $admin-text-secondary;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    }
+
+    .review-date-cell {
+        color: $admin-text-muted;
+        font-size: 13px;
+    }
+
+    .review-toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 42px;
+        height: 24px;
+
+        input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
             cursor: pointer;
-            transition: $admin-transition;
+            inset: 0;
+            background-color: #d1d1d6;
+            transition: background-color 0.2s #{$admin-ease};
+            border-radius: 24px;
 
-            &:hover {
-                color: $admin-text-main;
+            &:before {
+                position: absolute;
+                content: "";
+                height: 18px;
+                width: 18px;
+                left: 3px;
+                bottom: 3px;
+                background-color: #ffffff;
+                transition: transform 0.2s #{$admin-ease};
+                border-radius: 50%;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
             }
+        }
 
-            &.active {
-                background: $admin-primary;
-                color: #ffffff;
-                font-weight: 600;
-                box-shadow: 0 2px 6px rgba(0, 113, 227, 0.25);
+        input:checked + .slider {
+            background-color: $admin-success;
+        }
 
-                &.complaints {
-                    background: $admin-danger;
-                    box-shadow: 0 2px 6px rgba(255, 59, 48, 0.25);
-                }
-            }
+        input:checked + .slider:before {
+            transform: translateX(18px);
         }
     }
 }

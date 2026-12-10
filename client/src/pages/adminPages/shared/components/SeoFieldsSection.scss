@@ -3,63 +3,139 @@
 .seo-fields-section {
     border: 1px solid $admin-border;
     border-radius: $admin-radius-lg;
-    background: #fbfbfd;
-    padding: 20px 22px;
+    background: $admin-bg;
+    padding: 12px 16px;
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
     box-sizing: border-box;
+
+    &.is-collapsed {
+        padding: 10px 16px;
+    }
 
     .seo-section-header {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid $admin-border;
+        gap: 10px;
+    }
+
+    .seo-collapse-trigger {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: transparent;
+        border: none;
+        padding: 2px 0;
+        text-align: left;
+        cursor: pointer;
+        color: $admin-text-main;
     }
 
     .seo-section-legend {
-        font-size: 16.5px;
-        font-weight: 700;
+        font-size: var(--admin-fs-h3, 15px);
+        font-family: var(--admin-font-heading);
+        font-weight: 600;
         color: $admin-text-main;
         padding: 0;
         margin: 0;
+        flex-shrink: 0;
+    }
+
+    .seo-collapsed-summary {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow: hidden;
+        font-size: 13px;
+        color: $admin-text-muted;
+
+        .summary-url {
+            background: #eef2f6;
+            color: $admin-text-secondary;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 240px;
+        }
+
+        .summary-status {
+            white-space: nowrap;
+            color: $admin-text-muted;
+
+            &.is-warn {
+                color: $admin-warning;
+                font-weight: 600;
+            }
+        }
+    }
+
+    .seo-collapse-label {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        color: $admin-primary;
+        flex-shrink: 0;
+
+        .collapse-chevron {
+            font-size: 15px;
+            transition: transform 0.2s #{$admin-ease};
+
+            &.is-open {
+                transform: rotate(180deg);
+            }
+        }
     }
 
     .seo-generate-all-btn {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        height: 36px;
-        padding: 0 14px;
+        gap: 6px;
+        height: 30px;
+        padding: 0 11px;
         border-radius: $admin-radius-sm;
-        border: 1px solid rgba(0, 113, 227, 0.3);
+        border: 1px solid rgba(0, 113, 227, 0.25);
         background: rgba(0, 113, 227, 0.08);
         color: $admin-primary;
-        font-size: 13.5px;
+        font-size: 12.5px;
         font-weight: 600;
         cursor: pointer;
-        transition: $admin-transition;
+        transition: $admin-transition-interactive;
+        @include tactile-press;
 
         &:hover,
         &:focus-visible {
-            background: rgba(0, 113, 227, 0.16);
+            background: rgba(0, 113, 227, 0.14);
             border-color: $admin-primary;
             outline: none;
         }
+    }
 
-        &:focus-visible {
-            box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.2);
-        }
+    .seo-section-body {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding-top: 12px;
+        border-top: 1px solid $admin-border;
     }
 
     .seo-field-block {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 6px;
     }
 
     .seo-field-label-row {
@@ -67,7 +143,7 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 8px 12px;
+        gap: 6px 12px;
     }
 
     .seo-label {
@@ -76,18 +152,18 @@
         gap: 7px;
         margin: 0 !important;
         color: $admin-text-secondary;
-        font-size: 14.5px !important;
-        font-weight: 600;
+        font-size: 13.5px !important;
+        font-weight: 500;
 
         .seo-required {
             color: $admin-danger;
         }
 
         .seo-auto-badge {
-            padding: 2px 7px;
+            padding: 1px 7px;
             border-radius: 999px;
-            font-size: 11px;
-            font-weight: 700;
+            font-size: 11.5px;
+            font-weight: 600;
             background: $admin-info-bg;
             color: $admin-primary;
         }
@@ -104,13 +180,14 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        padding: 3px 9px;
+        padding: 2px 8px;
         border-radius: 999px;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 500;
+        @include tabular-nums;
 
         &.status-empty {
-            background: #e2e8f0;
+            background: #e5e5ea;
             color: $admin-text-secondary;
         }
 
@@ -121,12 +198,12 @@
 
         &.status-optimal {
             background: $admin-success-bg;
-            color: #167a32;
+            color: $admin-success;
         }
 
         &.status-over {
             background: $admin-warning-bg;
-            color: #9a5b00;
+            color: $admin-warning;
         }
     }
 
@@ -134,16 +211,17 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: 28px;
-        padding: 0 10px;
+        height: 26px;
+        padding: 0 9px;
         border-radius: $admin-radius-sm;
         border: 1px solid $admin-border;
         background: #ffffff;
         color: $admin-text-main;
         font-size: 12.5px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition: $admin-transition;
+        transition: $admin-transition-interactive;
+        @include tactile-press;
 
         &:hover,
         &:focus-visible {
@@ -152,30 +230,26 @@
             background: rgba(0, 113, 227, 0.05);
             outline: none;
         }
-
-        &:focus-visible {
-            box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.2);
-        }
     }
 
     .seo-input,
     .seo-textarea {
         width: 100%;
-        padding: 11px 14px;
+        padding: 9px 12px;
         border: 1px solid $admin-border;
         border-radius: $admin-radius-md;
         background: #ffffff;
         color: $admin-text-main;
         font-family: inherit;
-        font-size: max(1rem, 15px);
+        font-size: var(--admin-modal-input-fs, 14px);
         line-height: 1.45;
         outline: none;
         box-sizing: border-box;
-        transition: $admin-transition;
+        transition: $admin-transition-interactive;
 
         &:focus {
             border-color: $admin-border-focus;
-            box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
+            box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
         }
 
         &.is-warning {
@@ -184,12 +258,12 @@
     }
 
     .seo-input {
-        min-height: 44px;
+        min-height: 38px;
     }
 
     .seo-textarea {
         resize: vertical;
-        min-height: 82px;
+        min-height: 74px;
     }
 
     .seo-helper-stack {
@@ -203,7 +277,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 6px;
-        font-size: 13px;
+        font-size: 12.5px;
         color: $admin-text-secondary;
 
         .preview-icon {
@@ -212,9 +286,9 @@
         }
 
         code {
-            background: #eef2f7;
+            background: #eef2f6;
             color: $admin-text-main;
-            padding: 2px 8px;
+            padding: 2px 7px;
             border-radius: 6px;
             font-size: 12.5px;
             word-break: break-all;
@@ -225,19 +299,18 @@
         display: flex;
         align-items: flex-start;
         gap: 7px;
-        padding: 8px 11px;
+        padding: 7px 10px;
         border-radius: $admin-radius-sm;
         background: $admin-warning-bg;
-        border: 1px solid rgba(255, 149, 0, 0.35);
-        color: #9a5b00;
-        font-size: 13px;
+        border: 1px solid rgba(255, 149, 0, 0.3);
+        color: $admin-warning;
+        font-size: 12.5px;
         font-weight: 500;
         line-height: 1.35;
 
         svg {
             flex-shrink: 0;
             margin-top: 2px;
-            color: $admin-warning;
         }
     }
 

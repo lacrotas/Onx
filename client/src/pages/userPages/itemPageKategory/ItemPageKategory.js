@@ -17,6 +17,7 @@ import AddToCart from '../../../customUI/addToCartButton/AddToCartButton';
 import { ProductPageSkeleton, ItemCardSkeleton } from '../../../components/skeletons';
 import NotFoundPage from '../notFoundPage/NotFoundPage';
 import { Helmet } from 'react-helmet-async';
+import { compareItemsDefault, compareSubcategoriesDefault } from '../../../utils/defaultSort';
 
 const ItemPageKategory = () => {
     const { allias, mainAllias } = useParams();
@@ -110,7 +111,7 @@ const ItemPageKategory = () => {
                 setMainCategory(mainCategoryData);
 
                 const allCategoryData = await fetchCategoryByParentId(mainCategoryData.id);
-                setAllCategory(Array.isArray(allCategoryData) ? allCategoryData : []);
+                setAllCategory(Array.isArray(allCategoryData) ? [...allCategoryData].sort(compareSubcategoriesDefault) : []);
 
                 setItemsLoading(true);
                 try {
@@ -151,7 +152,8 @@ const ItemPageKategory = () => {
                 case 'rating':
                     return (b.rating || 0) - (a.rating || 0);
                 default:
-                    return 0;
+                    // По умолчанию: ручной порядок (sortOrder, меньше — выше), затем по названию
+                    return compareItemsDefault(a, b);
             }
         });
     };

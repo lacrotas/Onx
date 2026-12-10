@@ -2,12 +2,12 @@
 
 .admin-table-container {
     position: relative;
-    background: $admin-bg-sidebar;
+    background: $admin-bg-card;
     border: 1px solid $admin-border;
     border-radius: $admin-radius-lg;
     overflow: hidden;
     box-shadow: $admin-shadow-sm;
-    margin: 24px 32px;
+    margin: 18px 28px 28px;
 
     .table-responsive {
         width: 100%;
@@ -21,38 +21,36 @@
         text-align: left;
 
         thead {
-            background: #f8fafc;
+            background: #fafafa;
             border-bottom: 1px solid $admin-border;
 
             th {
-                padding: var(--admin-table-th-padding, 18px 22px);
-                font-size: var(--admin-table-th-fs, 13.5px);
-                font-family: var(--admin-font-heading);
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
+                padding: var(--admin-table-th-padding, 11px 16px);
+                font-size: var(--admin-table-th-fs, 12.5px);
+                font-family: var(--admin-font-medium);
+                font-weight: 500;
                 color: $admin-text-secondary;
                 user-select: none;
                 white-space: nowrap;
 
                 &.sortable-th {
                     cursor: pointer;
-                    transition: $admin-transition;
+                    transition: $admin-transition-colors;
 
                     &:hover {
                         color: $admin-text-main;
-                        background: rgba(0, 0, 0, 0.03);
+                        background: rgba(0, 0, 0, 0.025);
                     }
                 }
 
                 .th-content {
                     display: inline-flex;
                     align-items: center;
-                    gap: 8px;
+                    gap: 6px;
 
                     .sort-arrow {
                         color: $admin-primary;
-                        font-size: 11px;
+                        font-size: 10.5px;
                     }
                 }
 
@@ -64,18 +62,22 @@
         tbody {
             tr {
                 border-bottom: 1px solid $admin-border;
-                transition: background-color 0.15s ease;
+                transition: background-color 0.14s ease;
 
                 &:last-child {
                     border-bottom: none;
                 }
 
                 &:hover {
-                    background: #f8fafc;
+                    background: #f5f5f7;
+                }
+
+                &.clickable-row {
+                    cursor: pointer;
                 }
 
                 &.modified-row {
-                    background: rgba($admin-warning, 0.08);
+                    background: rgba($admin-warning, 0.07);
                     position: relative;
 
                     td:first-child::before {
@@ -90,45 +92,37 @@
                 }
 
                 td {
-                    padding: var(--admin-table-td-padding, 18px 22px);
-                    font-size: var(--admin-table-td-fs, 16.5px);
+                    padding: var(--admin-table-td-padding, 11px 16px);
+                    font-size: var(--admin-table-td-fs, 14px);
                     font-family: var(--admin-font-main);
                     color: $admin-text-main;
                     vertical-align: middle;
-                    line-height: 1.45;
+                    line-height: 1.4;
 
                     &.text-center { text-align: center; }
                     &.text-right { text-align: right; }
+
+                    &.tabular-cell {
+                        @include tabular-nums;
+                    }
 
                     &.truncate-text {
                         max-width: 280px;
                         white-space: nowrap;
                         overflow: hidden;
                         text-overflow: ellipsis;
-                        font-size: var(--admin-table-title-fs, 17.5px);
-                        font-weight: 400;
-                    }
-
-                    // Гарантируем масштабирование даже если на элементах висят старые классы клиента
-                    &.my_p,
-                    .my_p {
-                        font-size: var(--admin-table-td-fs, 16.5px);
-                        line-height: 1.45;
-                    }
-
-                    .my_p_small {
-                        font-size: var(--admin-table-btn-fs, 14.5px);
+                        font-size: var(--admin-table-title-fs, 14px);
+                        font-weight: 500;
                     }
                 }
             }
         }
     }
 
-    // Универсальные миниатюры фото в таблицах
     .table-img-box {
-        width: var(--admin-table-img-size, 58px);
-        height: var(--admin-table-img-size, 58px);
-        border-radius: $admin-radius-md;
+        width: var(--admin-table-img-size, 44px);
+        height: var(--admin-table-img-size, 44px);
+        border-radius: $admin-radius-sm;
         overflow: hidden;
         background: $admin-bg-input;
         border: 1px solid $admin-border;
@@ -144,66 +138,9 @@
         }
 
         .no-img {
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 500;
             color: $admin-text-muted;
-        }
-    }
-
-    // Универсальные кнопки действий с текстом (Ред. / Копия / Удал.)
-    .action-buttons {
-        display: flex;
-        gap: 8px;
-        justify-content: flex-end;
-        align-items: center;
-
-        button {
-            height: var(--admin-table-btn-h, 40px);
-            padding: 0 14px;
-            border-radius: $admin-radius-md;
-            border: 1px solid transparent;
-            cursor: pointer;
-            font-size: var(--admin-table-btn-fs, 14.5px);
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            transition: $admin-transition;
-            white-space: nowrap;
-
-            &.edit-btn {
-                background: rgba(0, 113, 227, 0.08);
-                color: $admin-primary;
-                border-color: rgba(0, 113, 227, 0.2);
-
-                &:hover {
-                    background: rgba(0, 113, 227, 0.15);
-                    border-color: rgba(0, 113, 227, 0.35);
-                }
-            }
-
-            &.delete-btn {
-                background: $admin-danger-bg;
-                color: $admin-danger;
-                border-color: rgba(255, 59, 48, 0.25);
-
-                &:hover {
-                    background: rgba(255, 59, 48, 0.18);
-                    border-color: rgba(255, 59, 48, 0.45);
-                }
-            }
-
-            &.copy-btn {
-                background: $admin-warning-bg;
-                color: #d97706;
-                border-color: rgba(255, 149, 0, 0.25);
-
-                &:hover {
-                    background: rgba(255, 149, 0, 0.2);
-                    border-color: rgba(255, 149, 0, 0.45);
-                }
-            }
         }
     }
 
@@ -212,18 +149,18 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 56px 20px;
+        padding: 48px 20px;
         color: $admin-text-muted;
 
         .empty-icon {
-            font-size: 40px;
-            margin-bottom: 12px;
-            opacity: 0.4;
+            font-size: 36px;
+            margin-bottom: 10px;
+            opacity: 0.38;
         }
 
         .empty-text {
             margin: 0;
-            font-size: 15px;
+            font-size: 14px;
         }
     }
 
@@ -236,41 +173,42 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 12px;
+        gap: 10px;
         color: $admin-text-secondary;
-        font-size: 15px;
+        font-size: 14px;
         z-index: 10;
 
         .loading-spinner {
-            width: 36px;
-            height: 36px;
-            border: 3px solid rgba($admin-primary, 0.2);
+            width: 30px;
+            height: 30px;
+            border: 2.5px solid rgba($admin-primary, 0.2);
             border-top-color: $admin-primary;
             border-radius: 50%;
-            animation: spin 0.8s linear infinite;
+            animation: spin 0.75s linear infinite;
         }
     }
 }
 
-// Common action buttons in rows
 .action-buttons-group {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    justify-content: flex-end;
+    gap: 6px;
 
     .btn-action {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 38px;
-        height: 38px;
-        border-radius: $admin-radius-md;
+        width: 32px;
+        height: 32px;
+        border-radius: $admin-radius-sm;
         border: 1px solid transparent;
-        background: #f5f5f7;
-        color: $admin-text-secondary;
-        font-size: 16px;
+        background: transparent;
+        color: $admin-text-muted;
+        font-size: 15px;
         cursor: pointer;
-        transition: $admin-transition;
+        transition: $admin-transition-interactive;
+        @include tactile-press;
 
         &:hover {
             color: $admin-text-main;
@@ -280,7 +218,13 @@
         &.edit:hover {
             color: $admin-primary;
             background: rgba(0, 113, 227, 0.1);
-            border-color: rgba(0, 113, 227, 0.25);
+            border-color: rgba(0, 113, 227, 0.2);
+        }
+
+        &.copy:hover {
+            color: $admin-warning;
+            background: $admin-warning-bg;
+            border-color: rgba(255, 149, 0, 0.25);
         }
 
         &.delete:hover {
@@ -288,6 +232,12 @@
             background: $admin-danger-bg;
             border-color: rgba(255, 59, 48, 0.25);
         }
+    }
+}
+
+@media (max-width: 768px) {
+    .admin-table-container {
+        margin: 14px 16px 24px;
     }
 }
 

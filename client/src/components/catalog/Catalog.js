@@ -4,6 +4,7 @@ import CatalogItem from "./catalogItem/CatalogItem";
 import { fetchAllMainCategory } from "../../http/KategoryApi";
 import { useState, useEffect } from "react";
 import CatalogInfoSlide from "../catalogInfoSlide/CatalogInfoSlide";
+import { compareMainCategoriesDefault } from "../../utils/defaultSort";
 
 export default function Catalog() {
     const [allKategory, setAllKategory] = useState([]);
@@ -12,12 +13,8 @@ export default function Catalog() {
 
     useEffect(() => {
         fetchAllMainCategory().then(data => {
-            const sortedCategories = data.sort((a, b) => {
-                const indexA = a.gridItemIndex != null ? a.gridItemIndex : 9999;
-                const indexB = b.gridItemIndex != null ? b.gridItemIndex : 9999;
-                
-                return indexA - indexB;
-            });
+            // Позиция из админки (перетаскивание), при совпадении — по названию
+            const sortedCategories = Array.isArray(data) ? [...data].sort(compareMainCategoriesDefault) : [];
 
             setAllKategory(sortedCategories);
 

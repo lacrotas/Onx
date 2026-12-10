@@ -1,8 +1,17 @@
-const { Item, Category } = require('../models/models');
+const { Item, Category, Attribute } = require('../models/models');
 const ApiError = require('../error/ApiError');
 const { Op } = require('sequelize');
 const { mediaProcessor } = require('../middleware/MediaProcessor');
 const { ensureUniqueAlias } = require('../utils/seoSlug');
+
+// Парсит порядок сортировки. Возвращает целое число или null, если значение пустое/некорректное
+function parseSortOrder(raw) {
+    if (raw === undefined || raw === null) return null;
+    const str = String(raw).trim();
+    if (str === '' || str === 'undefined' || str === 'null') return null;
+    const parsed = parseInt(str, 10);
+    return Number.isNaN(parsed) ? null : parsed;
+}
 
 function parseImageOrder(imageOrderRaw) {
     if (imageOrderRaw === undefined || imageOrderRaw === null || imageOrderRaw === '') {
@@ -101,6 +110,52 @@ async function filterAndUpdateImages(currentImagesFromDB, imageStringsFromFronte
     } catch (error) {
         console.error('Error filtering images:', error);
         throw error;
+    }
+}
+
+async function syncCategoryAttributes(categoryId, specsList = []) {
+    if (!categoryId || !Array.isArray(specsList) || specsList.length === 0) {
+        return;
+    }
+
+    const nonEmptySpecs = specsList.filter(
+        (specs) => specs && typeof specs === 'object' && !Array.isArray(specs) && Object.keys(specs).length > 0
+    );
+    if (nonEmptySpecs.length === 0) {
+        return;
+    }
+
+    try {
+        const attributes = await Attribute.findAll({ where: { categoryId } });
+        for (const attr of attributes) {
+            let existingVals = [];
+            if (Array.isArray(attr.attributeValues)) {
+                existingVals = attr.attributeValues;
+            } else if (typeof attr.attributeValues === 'string') {
+                try {
+                    const parsed = JSON.parse(attr.attributeValues);
+                    existingVals = Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    existingVals = [];
+                }
+            }
+
+            const valSet = new Set(existingVals);
+            const initialSize = valSet.size;
+
+            for (const specs of nonEmptySpecs) {
+                const val = specs[attr.name];
+                if (val !== undefined && val !== null && String(val).trim() !== '') {
+                    valSet.add(String(val).trim());
+                }
+            }
+
+            if (valSet.size > initialSize) {
+                await attr.update({ attributeValues: Array.from(valSet) });
+            }
+        }
+    } catch (syncErr) {
+        console.error(`Error syncing attribute values for category ${categoryId}:`, syncErr);
     }
 }
 
@@ -280,7 +335,7 @@ class itemController {
         let processedVideo = null;
 
         try {
-            const { mainKategoryId, kategoryId, categoryId, name, barcode, price, description, specificationsJSONB, alias, seo_title, seo_desc, isExist, isShowed } = req.body;
+            const { mainKategoryId, kategoryId, categoryId, name, barcode, price, description, specificationsJSONB, alias, seo_title, seo_desc, isExist, isShowed, sortOrder } = req.body;
 
             processedImages = req.processedImages || [];
             processedVideo = req.processedVideo || null;
@@ -346,9 +401,14 @@ class itemController {
                 specificationsJSONB: specifications,
                 isExist: isExist !== undefined ? (isExist === 'true' || isExist === true) : true,
                 isShowed: isShowed !== undefined ? (isShowed === 'true' || isShowed === true) : true,
+                sortOrder: parseSortOrder(sortOrder) ?? 0,
                 rating: "0",
                 reviewNumber: "0"
             });
+
+            if (targetCategoryId && specifications && typeof specifications === 'object' && Object.keys(specifications).length > 0) {
+                await syncCategoryAttributes(targetCategoryId, [specifications]);
+            }
 
             return res.json(item);
         } catch (e) {
@@ -441,6 +501,7 @@ class itemController {
             if (req.body.price !== undefined) updateData.price = req.body.price;
             if (req.body.isExist !== undefined) updateData.isExist = req.body.isExist;
             if (req.body.isShowed !== undefined) updateData.isShowed = req.body.isShowed;
+            if (req.body.sortOrder !== undefined) updateData.sortOrder = parseSortOrder(req.body.sortOrder) ?? 0;
             if (req.body.rating !== undefined) updateData.rating = req.body.rating;
             if (req.body.reviewNumber !== undefined) updateData.reviewNumber = req.body.reviewNumber;
 
@@ -525,7 +586,7 @@ class itemController {
             const errors = [];
 
             for (const itemData of items) {
-                const { id, barcode, price, isExist, isShowed } = itemData;
+                const { id, barcode, price, isExist, isShowed, sortOrder } = itemData;
 
                 if (!id) {
                     errors.push({ item: itemData, error: "Не указан обязательный ID товара" });
@@ -547,6 +608,10 @@ class itemController {
                 if (barcode !== undefined && id) {
                     updateFields.barcode = barcode ? String(barcode).trim() : null;
                 }
+                if (sortOrder !== undefined) {
+                    const parsedSort = parseSortOrder(sortOrder);
+                    if (parsedSort !== null) updateFields.sortOrder = parsedSort;
+                }
 
                 if (Object.keys(updateFields).length > 0) {
                     const [count] = await Item.update(updateFields, { where: whereClause });
@@ -564,6 +629,140 @@ class itemController {
         } catch (error) {
             console.error('Error in bulkUpdateItems:', error);
             return res.status(500).json({ message: "Ошибка сервера при массовом обновлении", error: error.message });
+        }
+    }
+    async bulkCreateItems(req, res) {
+        try {
+            const { items } = req.body;
+            if (!Array.isArray(items) || items.length === 0) {
+                return res.status(400).json({ message: 'Список товаров пуст' });
+            }
+
+            const categories = await Category.findAll({ attributes: ['id'] });
+            const validCategoryIds = new Set(categories.map(c => Number(c.id)));
+
+            const createdItems = [];
+            const errors = [];
+            const specsByCategory = new Map();
+
+            for (let index = 0; index < items.length; index++) {
+                const rawItem = items[index] || {};
+                const rowLabel = rawItem.rowNumber || index + 1;
+
+                const cleanName = rawItem.name !== undefined && rawItem.name !== null
+                    ? String(rawItem.name).trim()
+                    : '';
+                if (!cleanName) {
+                    errors.push({ index, rowNumber: rowLabel, error: 'Не указано название товара' });
+                    continue;
+                }
+
+                const rawCat = rawItem.categoryId !== undefined && rawItem.categoryId !== null && rawItem.categoryId !== ''
+                    ? rawItem.categoryId
+                    : rawItem.kategoryId;
+                const parsedCategoryId = parseInt(rawCat, 10);
+                if (isNaN(parsedCategoryId) || !validCategoryIds.has(parsedCategoryId)) {
+                    errors.push({ index, rowNumber: rowLabel, name: cleanName, error: 'Категория не указана или не найдена' });
+                    continue;
+                }
+
+                const rawPrice = rawItem.price !== undefined && rawItem.price !== null
+                    ? String(rawItem.price).replace(',', '.').trim()
+                    : '';
+                const parsedPrice = parseFloat(rawPrice);
+                if (rawPrice === '' || isNaN(parsedPrice) || parsedPrice < 0) {
+                    errors.push({ index, rowNumber: rowLabel, name: cleanName, error: 'Некорректная цена' });
+                    continue;
+                }
+
+                let specifications = {};
+                if (rawItem.specificationsJSONB && typeof rawItem.specificationsJSONB === 'object' && !Array.isArray(rawItem.specificationsJSONB)) {
+                    specifications = rawItem.specificationsJSONB;
+                } else if (typeof rawItem.specificationsJSONB === 'string' && rawItem.specificationsJSONB.trim()) {
+                    try {
+                        specifications = JSON.parse(rawItem.specificationsJSONB);
+                    } catch (e) {
+                        specifications = {};
+                    }
+                }
+
+                const uniqueAlias = await ensureUniqueAlias(Item, rawItem.alias, cleanName, {
+                    reservedSuffix: 'item'
+                });
+
+                const barcode = rawItem.barcode !== undefined && rawItem.barcode !== null && String(rawItem.barcode).trim()
+                    ? String(rawItem.barcode).trim()
+                    : null;
+                const seoTitle = rawItem.seo_title !== undefined && rawItem.seo_title !== null && String(rawItem.seo_title).trim()
+                    ? String(rawItem.seo_title).trim()
+                    : null;
+                const seoDesc = rawItem.seo_desc !== undefined && rawItem.seo_desc !== null && String(rawItem.seo_desc).trim()
+                    ? String(rawItem.seo_desc).trim()
+                    : null;
+                const description = rawItem.description !== undefined && rawItem.description !== null
+                    ? String(rawItem.description).replace(/<p><br><\/p>/g, '')
+                    : '';
+
+                const isExist = rawItem.isExist !== undefined
+                    ? (rawItem.isExist === true || rawItem.isExist === 'true' || rawItem.isExist === 1 || rawItem.isExist === '1')
+                    : true;
+                const isShowed = rawItem.isShowed !== undefined
+                    ? (rawItem.isShowed === true || rawItem.isShowed === 'true' || rawItem.isShowed === 1 || rawItem.isShowed === '1')
+                    : true;
+
+                try {
+                    const created = await Item.create({
+                        categoryId: parsedCategoryId,
+                        images: [],
+                        price: String(parsedPrice),
+                        name: cleanName,
+                        barcode,
+                        alias: uniqueAlias,
+                        seo_title: seoTitle,
+                        seo_desc: seoDesc,
+                        video: null,
+                        description,
+                        specificationsJSONB: specifications,
+                        isExist,
+                        isShowed,
+                        sortOrder: parseSortOrder(rawItem.sortOrder) ?? 0,
+                        rating: '0',
+                        reviewNumber: '0'
+                    });
+
+                    createdItems.push(created);
+
+                    if (specifications && Object.keys(specifications).length > 0) {
+                        if (!specsByCategory.has(parsedCategoryId)) {
+                            specsByCategory.set(parsedCategoryId, []);
+                        }
+                        specsByCategory.get(parsedCategoryId).push(specifications);
+                    }
+                } catch (createErr) {
+                    console.error(`Error creating item at row ${rowLabel}:`, createErr);
+                    errors.push({
+                        index,
+                        rowNumber: rowLabel,
+                        name: cleanName,
+                        error: createErr.message || 'Ошибка создания товара'
+                    });
+                }
+            }
+
+            // Синхронизируем значения характеристик в фильтрах категорий
+            for (const [catId, specsList] of specsByCategory.entries()) {
+                await syncCategoryAttributes(catId, specsList);
+            }
+
+            return res.json({
+                message: `Успешно создано ${createdItems.length} товаров`,
+                createdCount: createdItems.length,
+                createdItems,
+                errors: errors.length > 0 ? errors : undefined
+            });
+        } catch (error) {
+            console.error('Error in bulkCreateItems:', error);
+            return res.status(500).json({ message: 'Ошибка сервера при массовом создании товаров', error: error.message });
         }
     }
 }

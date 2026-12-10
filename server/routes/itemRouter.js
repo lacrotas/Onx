@@ -46,5 +46,6 @@ router.put('/update/:id',
     processVideo('video', 'video'),
     itemController.updateItemById);
 router.post('/bulkUpdate', authenticateToken, requireAdmin, itemController.bulkUpdateItems);
+router.post('/bulkCreate', authenticateToken, requireAdmin, itemController.bulkCreateItems);
 
 module.exports = router;

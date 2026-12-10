@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { FiEdit2, FiTrash2, FiExternalLink } from 'react-icons/fi';
 import { fetchAllSliders, postSlider, updateSlider, deleteSlider } from '../../../http/SliderApi';
 import { useAdminTable } from '../shared/hooks/useAdminTable';
@@ -6,17 +6,21 @@ import AdminPageHeader from '../shared/components/AdminPageHeader';
 import { AdminTable } from '../shared/components/AdminTable';
 import { AdminModal } from '../shared/components/AdminModal';
 import { ImageUploader } from '../shared/components/ImageUploader';
+import { useMinimizableModal } from '../shared/context/AdminMinimizedModalsContext';
+import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
 
 const COLUMNS = [
-    { label: 'ID', sortKey: 'id', width: '70px' },
-    { label: 'Баннер', width: '150px' },
+    { label: 'ID', sortKey: 'id', width: '68px' },
+    { label: 'Баннер', width: '132px' },
     { label: 'Название', sortKey: 'label' },
     { label: 'Описание' },
     { label: 'Ссылка' },
-    { label: 'Действия', align: 'right', width: '130px' }
+    { label: 'Действия', align: 'right', width: '96px' }
 ];
 
 export default function SliderTable() {
+    const { showToast, confirm } = useAdminFeedback();
+
     const [sliders, setSliders] = useState([]);
     const [formData, setFormData] = useState({
         label: '',
@@ -47,11 +51,7 @@ export default function SliderTable() {
         initialSort: { key: 'id', direction: 'ascending' }
     });
 
-    useEffect(() => {
-        loadSliders();
-    }, []);
-
-    const loadSliders = async () => {
+    const loadSliders = useCallback(async () => {
         setIsLoading(true);
         try {
             const data = await fetchAllSliders();
@@ -61,14 +61,33 @@ export default function SliderTable() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [setIsLoading]);
+
+    useEffect(() => {
+        loadSliders();
+    }, [loadSliders]);
+
+    const sliderModalTitle = editingItem
+        ? `Редактирование: ${formData.label || editingItem.label || 'Слайд'}`
+        : (formData.label ? `Новый слайд: ${formData.label}` : 'Новый слайд');
+
+    const sliderModalControl = useMinimizableModal({
+        id: 'sliders',
+        sectionId: 'sliders',
+        sectionLabel: 'Слайдеры',
+        title: sliderModalTitle,
+        isOpen: isModalOpen,
+        onClose: closeModal
+    });
 
     const handleOpenAdd = () => {
+        if (!sliderModalControl.guardOpen()) return;
         setFormData({ label: '', image: null, description: '', link: '' });
         openAddModal();
     };
 
     const handleOpenEdit = (slider) => {
+        if (!sliderModalControl.guardOpen()) return;
         setFormData({
             label: slider.label || '',
             image: slider.image || null,
@@ -80,7 +99,7 @@ export default function SliderTable() {
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = async (e) => {
@@ -88,12 +107,12 @@ export default function SliderTable() {
         setIsSaving(true);
         try {
             const fd = new FormData();
-            fd.append("label", formData.label || '');
-            fd.append("description", formData.description || '');
-            fd.append("link", formData.link || '');
+            fd.append('label', formData.label || '');
+            fd.append('description', formData.description || '');
+            fd.append('link', formData.link || '');
 
             if (formData.image instanceof File) {
-                fd.append("image", formData.image);
+                fd.append('image', formData.image);
             }
 
             if (editingItem) {
@@ -104,23 +123,35 @@ export default function SliderTable() {
 
             await loadSliders();
             closeModal();
+            showToast({
+                message: editingItem ? 'Слайд обновлён' : 'Слайд добавлен',
+                type: 'success'
+            });
         } catch (error) {
             console.error('Ошибка сохранения слайдера:', error);
-            alert('Ошибка при сохранении слайдера');
+            showToast({ message: 'Ошибка при сохранении слайда', type: 'error' });
         } finally {
             setIsSaving(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm('Вы уверены, что хотите удалить этот слайд?')) {
-            try {
-                await deleteSlider(id);
-                await loadSliders();
-            } catch (error) {
-                console.error('Ошибка удаления слайдера:', error);
-                alert('Ошибка при удалении');
-            }
+        const ok = await confirm({
+            title: 'Удалить слайд?',
+            message: 'Слайд будет удалён с главной страницы.',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger'
+        });
+        if (!ok) return;
+
+        try {
+            await deleteSlider(id);
+            await loadSliders();
+            showToast({ message: 'Слайд удалён', type: 'success' });
+        } catch (error) {
+            console.error('Ошибка удаления слайдера:', error);
+            showToast({ message: 'Ошибка при удалении слайда', type: 'error' });
         }
     };
 
@@ -145,47 +176,53 @@ export default function SliderTable() {
                 isLoading={isLoading}
                 emptyMessage="Слайдеры не найдены"
                 renderRow={(slider) => (
-                    <tr key={slider.id}>
-                        <td style={{ color: '#64748b', fontWeight: 600 }}>#{slider.id}</td>
+                    <tr
+                        key={slider.id}
+                        className="clickable-row"
+                        onClick={() => handleOpenEdit(slider)}
+                    >
+                        <td className="tabular-cell" style={{ color: 'var(--admin-text-muted)', fontWeight: 500 }}>#{slider.id}</td>
                         <td>
                             {slider.image ? (
                                 <img
                                     src={`${process.env.REACT_APP_API_URL}static/images/${slider.image}`}
                                     alt={slider.label}
                                     style={{
-                                        width: '100px',
-                                        height: '46px',
+                                        width: '96px',
+                                        height: '44px',
                                         objectFit: 'cover',
-                                        borderRadius: '6px',
-                                        border: '1px solid rgba(255,255,255,0.1)'
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--admin-border)',
+                                        display: 'block'
                                     }}
                                 />
                             ) : (
-                                <span style={{ color: '#64748b', fontSize: '12px' }}>Нет баннера</span>
+                                <span style={{ color: 'var(--admin-text-muted)', fontSize: '12.5px' }}>Нет баннера</span>
                             )}
                         </td>
-                        <td style={{ fontWeight: 600 }}>{slider.label}</td>
-                        <td style={{ color: '#94a3b8', maxWidth: '280px' }}>{slider.description || '—'}</td>
-                        <td>
+                        <td style={{ fontWeight: 500, color: 'var(--admin-text-main)' }}>{slider.label}</td>
+                        <td style={{ color: 'var(--admin-text-secondary)', maxWidth: '280px' }}>{slider.description || '—'}</td>
+                        <td onClick={(e) => e.stopPropagation()}>
                             {slider.link ? (
-                                <a 
-                                    href={slider.link} 
-                                    target="_blank" 
-                                    rel="noreferrer" 
-                                    style={{ color: '#6366f1', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                <a
+                                    href={slider.link}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{ color: 'var(--admin-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
                                 >
                                     <span>{slider.link}</span>
                                     <FiExternalLink style={{ fontSize: '12px' }} />
                                 </a>
                             ) : '—'}
                         </td>
-                        <td className="text-right">
+                        <td className="text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="action-buttons-group">
                                 <button
                                     type="button"
                                     className="btn-action edit"
                                     onClick={() => handleOpenEdit(slider)}
                                     title="Редактировать"
+                                    aria-label={`Редактировать слайд #${slider.id}`}
                                 >
                                     <FiEdit2 />
                                 </button>
@@ -194,6 +231,7 @@ export default function SliderTable() {
                                     className="btn-action delete"
                                     onClick={() => handleDelete(slider.id)}
                                     title="Удалить"
+                                    aria-label={`Удалить слайд #${slider.id}`}
                                 >
                                     <FiTrash2 />
                                 </button>
@@ -205,6 +243,9 @@ export default function SliderTable() {
 
             <AdminModal
                 isOpen={isModalOpen}
+                isMinimized={sliderModalControl.isMinimized}
+                onMinimize={sliderModalControl.minimize}
+                portalTarget={sliderModalControl.portalTarget}
                 onClose={closeModal}
                 title={editingItem ? 'Редактирование слайда' : 'Новый слайд'}
                 subtitle="Настройте заголовок, баннер и ссылку для перехода"
@@ -254,8 +295,8 @@ export default function SliderTable() {
                     <ImageUploader
                         label="Баннер слайдера"
                         value={formData.image}
-                        onChange={(file) => setFormData(prev => ({ ...prev, image: file }))}
-                        onRemove={() => setFormData(prev => ({ ...prev, image: null }))}
+                        onChange={(file) => setFormData((prev) => ({ ...prev, image: file }))}
+                        onRemove={() => setFormData((prev) => ({ ...prev, image: null }))}
                     />
                 </div>
             </AdminModal>

@@ -133,3 +133,43 @@ export const bulkUpdateItems = async (items) => {
         return false;
     }
 };
+
+export const createItemSilent = async (itemFormData) => {
+    const token = localStorage.getItem('token');
+    try {
+        const { data } = await $host.post('api/itemRouter/add', itemFormData, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+        return data;
+    } catch (e) {
+        if (e.response?.status === 413) {
+            throw new Error('Слишком большой размер загружаемых файлов (лимит 50 МБ)');
+        }
+        if (e.response?.status === 401 || e.response?.status === 403) {
+            throw new Error('Сессия администратора истекла или нет прав доступа');
+        }
+        const serverMsg = e.response?.data?.message || e.response?.data?.error;
+        throw new Error(serverMsg || e.message || 'Ошибка при сохранении товара');
+    }
+};
+
+export const bulkCreateItems = async (items) => {
+    if (!items || !items.length) return null;
+    const token = localStorage.getItem('token');
+    try {
+        const { data } = await $host.post('api/itemRouter/bulkCreate', { items }, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+        return data;
+    } catch (e) {
+        if (e.response?.status === 401 || e.response?.status === 403) {
+            throw new Error('Сессия администратора истекла или нет прав доступа');
+        }
+        const serverMsg = e.response?.data?.message || e.response?.data?.error;
+        throw new Error(serverMsg || e.message || 'Ошибка при массовом создании товаров');
+    }
+};

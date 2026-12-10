@@ -15,6 +15,7 @@ const corsOptions = {
     origin: [
         'http://localhost',
         'http://localhost:3000',
+        'http://localhost:3001',
         'http://localhost:80',
         'http://localhost:5000',
         'http://45.128.205.97',
@@ -39,7 +40,7 @@ app.use((req, res, next) => {
 
 new ImageDeletionService();
 
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 //на локалке
 app.use('/static', express.static(path.resolve(__dirname, 'static')));
 // на проде
@@ -184,6 +185,11 @@ const start = async () => {
             await sequelize.query('ALTER TABLE items ADD COLUMN IF NOT EXISTS barcode VARCHAR(255);');
         } catch (colErr) {
             console.error('Error ensuring barcode column:', colErr.message);
+        }
+        try {
+            await sequelize.query('ALTER TABLE items ADD COLUMN IF NOT EXISTS "sortOrder" INTEGER NOT NULL DEFAULT 0;');
+        } catch (colErr) {
+            console.error('Error ensuring sortOrder column:', colErr.message);
         }
         app.listen(PORT, () => console.log(`server start on port ${PORT}`));
     } catch (e) {

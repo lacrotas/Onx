@@ -1,0 +1,199 @@
+@import '../styles/adminTheme';
+
+.minimized-modals-dock {
+    position: fixed;
+    right: 24px;
+    bottom: 20px;
+    z-index: 950;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 10px;
+    max-width: calc(100vw - 32px);
+    pointer-events: none;
+
+    .minimized-modal-chip {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 240px;
+        max-width: 340px;
+        padding: 10px 12px 10px 14px;
+        @include translucent-bar;
+        border: 1px solid $admin-border;
+        border-radius: $admin-radius-lg;
+        box-shadow: $admin-shadow-lg;
+        cursor: pointer;
+        transition: $admin-transition-interactive;
+        animation: dockSlideUp 0.2s #{$admin-ease};
+        @include tactile-press;
+
+        &:hover {
+            border-color: $admin-primary;
+            transform: translateY(-2px);
+        }
+
+        &.is-highlighted {
+            border-color: $admin-warning;
+            box-shadow: 0 0 0 4px rgba(255, 149, 0, 0.22), $admin-shadow-lg;
+            animation: dockPulse 0.65s ease-in-out 2;
+        }
+
+        .chip-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: $admin-primary;
+            box-shadow: 0 0 0 3px $admin-info-bg;
+            flex-shrink: 0;
+        }
+
+        .chip-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+
+            .chip-section {
+                font-size: 11.5px;
+                font-weight: 500;
+                color: $admin-primary;
+                line-height: 1.2;
+            }
+
+            .chip-title {
+                font-size: 13.5px;
+                font-weight: 500;
+                color: $admin-text-main;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1.3;
+            }
+        }
+
+        .chip-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+
+            .chip-btn {
+                width: 28px;
+                height: 28px;
+                padding: 0;
+                border: none;
+                border-radius: $admin-radius-sm;
+                background: transparent;
+                color: $admin-text-secondary;
+                font-size: 15px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: $admin-transition-colors;
+
+                &--restore:hover {
+                    background: $admin-info-bg;
+                    color: $admin-primary;
+                }
+
+                &--close:hover {
+                    background: $admin-danger-bg;
+                    color: $admin-danger;
+                }
+            }
+        }
+    }
+}
+
+.minimized-modals-warning {
+    position: fixed;
+    right: 24px;
+    top: 24px;
+    z-index: 2600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(460px, calc(100vw - 32px));
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid rgba(255, 149, 0, 0.45);
+    border-left: 4px solid $admin-warning;
+    border-radius: $admin-radius-md;
+    box-shadow: $admin-shadow-lg;
+    color: $admin-text-main;
+    animation: dockSlideUp 0.2s #{$admin-ease};
+
+    .warning-icon {
+        font-size: 20px;
+        color: $admin-warning;
+        flex-shrink: 0;
+    }
+
+    .warning-text {
+        font-size: 13.5px;
+        line-height: 1.4;
+        color: $admin-text-main;
+        flex: 1;
+    }
+
+    .warning-restore-btn {
+        border: none;
+        border-radius: $admin-radius-sm;
+        background: $admin-info-bg;
+        color: $admin-primary;
+        padding: 6px 10px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: $admin-transition-colors;
+
+        &:hover {
+            background: rgba(0, 113, 227, 0.16);
+        }
+    }
+
+    .warning-dismiss-btn {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: none;
+        border-radius: $admin-radius-sm;
+        background: transparent;
+        color: $admin-text-muted;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+
+        &:hover {
+            background: rgba(0, 0, 0, 0.06);
+            color: $admin-text-main;
+        }
+    }
+}
+
+@keyframes dockSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes dockPulse {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-4px);
+    }
+}

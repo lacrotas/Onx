@@ -26,96 +26,11 @@ import {
     FiX
 } from 'react-icons/fi';
 
-const MAX_IMAGE_SIZE_BYTES = 20 * 1024 * 1024;
-const IMAGE_EXTENSIONS_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
-
-function isFileDragEvent(event) {
-    const types = Array.from(event?.dataTransfer?.types || []);
-    return types.includes('Files');
-}
-
-function readAllDirectoryEntries(dirReader) {
-    return new Promise((resolve) => {
-        const entries = [];
-        const readBatch = () => {
-            dirReader.readEntries(
-                (batch) => {
-                    if (!batch || batch.length === 0) {
-                        resolve(entries);
-                    } else {
-                        entries.push(...batch);
-                        readBatch();
-                    }
-                },
-                () => resolve(entries)
-            );
-        };
-        readBatch();
-    });
-}
-
-async function collectFilesFromEntry(entry) {
-    if (!entry) return [];
-    if (entry.isFile) {
-        return new Promise((resolve) => {
-            entry.file(
-                (file) => resolve([file]),
-                () => resolve([])
-            );
-        });
-    }
-    if (entry.isDirectory) {
-        const subEntries = await readAllDirectoryEntries(entry.createReader());
-        const nested = await Promise.all(subEntries.map(collectFilesFromEntry));
-        return nested.flat();
-    }
-    return [];
-}
-
-async function extractFilesFromDataTransfer(dataTransfer) {
-    const items = Array.from(dataTransfer?.items || []);
-    if (items.length > 0 && items.some((item) => typeof item.webkitGetAsEntry === 'function')) {
-        const fileGroups = await Promise.all(
-            items.map((item) => {
-                if (item.kind !== 'file') return Promise.resolve([]);
-                const entry = item.webkitGetAsEntry();
-                if (entry) {
-                    return collectFilesFromEntry(entry);
-                }
-                const fallbackFile = item.getAsFile?.();
-                return Promise.resolve(fallbackFile ? [fallbackFile] : []);
-            })
-        );
-        const collected = fileGroups.flat();
-        return collected.sort((a, b) =>
-            a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-        );
-    }
-
-    return Array.from(dataTransfer?.files || []);
-}
-
-function filterValidImageFiles(files) {
-    const validFiles = [];
-    const skippedReasons = [];
-
-    for (const file of files) {
-        const isImageType = Boolean(file.type && file.type.startsWith('image/'));
-        const isImageExt = IMAGE_EXTENSIONS_RE.test(file.name || '');
-
-        if (!isImageType && !isImageExt) {
-            skippedReasons.push(`${file.name}: неподдерживаемый формат`);
-            continue;
-        }
-        if (file.size > MAX_IMAGE_SIZE_BYTES) {
-            skippedReasons.push(`${file.name}: больше 20 МБ`);
-            continue;
-        }
-        validFiles.push(file);
-    }
-
-    return { validFiles, skippedReasons };
-}
+import {
+    isFileDragEvent,
+    extractFilesFromDataTransfer,
+    filterValidImageFiles
+} from '../../utils/imageDropUtils';
 
 function SortableImageCard({
     imageObj,

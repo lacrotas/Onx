@@ -1,37 +1,69 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { FiEdit2, FiCopy, FiTrash2 } from 'react-icons/fi';
 import './ItemTableRow.scss';
 
 const ItemTableRow = ({
     item,
-    modifiedItem,
     isSelected = false,
     onToggleSelect,
-    getMainCategoryName,
     getCategoryName,
-    handleQuickEdit,
+    onInlineToggle,
+    onInlinePriceCommit,
     openEditModal,
     openDuplicateModal,
     handleDelete
 }) => {
-    const currentPrice = modifiedItem?.price !== undefined ? modifiedItem.price : item.price;
-    const currentIsExist = modifiedItem?.isExist !== undefined ? modifiedItem.isExist : item.isExist;
-    const currentIsShowed = modifiedItem?.isShowed !== undefined ? modifiedItem.isShowed : item.isShowed;
+    const [priceDraft, setPriceDraft] = useState(item.price !== undefined && item.price !== null ? String(item.price) : '');
+
+    useEffect(() => {
+        setPriceDraft(item.price !== undefined && item.price !== null ? String(item.price) : '');
+    }, [item.price]);
+
+    const commitPrice = () => {
+        const trimmed = String(priceDraft).trim();
+        const saved = item.price !== undefined && item.price !== null ? String(item.price).trim() : '';
+        if (trimmed === saved) return;
+        if (trimmed === '' || isNaN(Number(trimmed))) {
+            setPriceDraft(saved);
+            return;
+        }
+        onInlinePriceCommit?.(item, trimmed);
+    };
+
+    const handlePriceKeyDown = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            const saved = item.price !== undefined && item.price !== null ? String(item.price) : '';
+            setPriceDraft(saved);
+            e.currentTarget.blur();
+        }
+    };
 
     return (
-        <tr className={`${modifiedItem ? 'modified-row' : ''} ${isSelected ? 'selected-row' : ''}`}>
-            <td className="checkbox-cell" onClick={e => e.stopPropagation()}>
-                <input 
-                    type="checkbox" 
+        <tr
+            className={`clickable-row ${isSelected ? 'selected-row' : ''}`}
+            onClick={() => openEditModal(item)}
+        >
+            <td className="checkbox-cell" onClick={(e) => e.stopPropagation()}>
+                <input
+                    type="checkbox"
                     className="row-checkbox"
                     checked={isSelected}
                     onChange={() => onToggleSelect && onToggleSelect(item.id)}
+                    aria-label={`Выбрать ${item.name}`}
                 />
             </td>
-            <td>{getCategoryName(item.categoryId || item.kategoryId)}</td>
+            <td className="category-cell">{getCategoryName(item.categoryId || item.kategoryId)}</td>
             <td>
                 <div className="table-img-box">
                     {item.images && item.images.length > 0 ? (
-                        <img src={`${process.env.REACT_APP_API_URL}static/images/${item.images[0]}`} alt="Item" />
+                        <img
+                            src={`${process.env.REACT_APP_API_URL}static/images/${item.images[0]}`}
+                            alt={item.name || 'Товар'}
+                        />
                     ) : (
                         <div className="no-img">Нет</div>
                     )}
@@ -40,47 +72,77 @@ const ItemTableRow = ({
             <td className="item-title-col">
                 <div className="item-main-name" title={item.name}>{item.name}</div>
                 {item.barcode && (
-                    <div className="item-barcode-tag" title="Артикул товара">
-                        Арт: <span>{item.barcode}</span>
+                    <div className="item-barcode-line" title="Артикул товара">
+                        Арт. {item.barcode}
                     </div>
                 )}
             </td>
-            <td>
+            <td onClick={(e) => e.stopPropagation()}>
                 <div className="price-input-wrapper">
-                    <input 
+                    <input
                         type="number"
+                        step="any"
                         className="quick-price-input"
-                        value={currentPrice}
-                        onChange={(e) => handleQuickEdit(item.id, 'price', e.target.value)}
+                        value={priceDraft}
+                        onChange={(e) => setPriceDraft(e.target.value)}
+                        onBlur={commitPrice}
+                        onKeyDown={handlePriceKeyDown}
+                        aria-label={`Цена ${item.name}`}
                     />
-                    <span>₽</span>
+                    <span className="currency-label">BYN</span>
                 </div>
             </td>
-            <td>
-                <label className="toggle-switch">
-                    <input 
-                        type="checkbox" 
-                        checked={Boolean(currentIsExist)} 
-                        onChange={() => handleQuickEdit(item.id, 'isExist', !currentIsExist)} 
+            <td onClick={(e) => e.stopPropagation()}>
+                <label className="toggle-switch" title={item.isExist ? 'В наличии' : 'Нет в наличии'}>
+                    <input
+                        type="checkbox"
+                        checked={Boolean(item.isExist)}
+                        onChange={() => onInlineToggle?.(item, 'isExist', !item.isExist)}
+                        aria-label={`Наличие ${item.name}`}
                     />
-                    <span className="slider"></span>
+                    <span className="slider" />
                 </label>
             </td>
-            <td>
-                <label className="toggle-switch">
-                    <input 
-                        type="checkbox" 
-                        checked={Boolean(currentIsShowed)} 
-                        onChange={() => handleQuickEdit(item.id, 'isShowed', !currentIsShowed)} 
+            <td onClick={(e) => e.stopPropagation()}>
+                <label className="toggle-switch" title={item.isShowed ? 'Показывается на сайте' : 'Скрыт с сайта'}>
+                    <input
+                        type="checkbox"
+                        checked={Boolean(item.isShowed)}
+                        onChange={() => onInlineToggle?.(item, 'isShowed', !item.isShowed)}
+                        aria-label={`Видимость ${item.name}`}
                     />
-                    <span className="slider"></span>
+                    <span className="slider" />
                 </label>
             </td>
-            <td>
-                <div className="action-buttons">
-                    <button type="button" onClick={() => openEditModal(item)} className="edit-btn" title="Редактировать">✏️ Ред.</button>
-                    <button type="button" onClick={() => openDuplicateModal(item)} className="copy-btn" title="Сделать копию">📋 Копия</button>
-                    <button type="button" onClick={() => handleDelete(item.id)} className="delete-btn" title="Удалить">🗑️ Удал.</button>
+            <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                <div className="action-buttons-group">
+                    <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="btn-action edit"
+                        title="Редактировать"
+                        aria-label={`Редактировать ${item.name}`}
+                    >
+                        <FiEdit2 />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => openDuplicateModal(item)}
+                        className="btn-action copy"
+                        title="Создать копию"
+                        aria-label={`Копировать ${item.name}`}
+                    >
+                        <FiCopy />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        className="btn-action delete"
+                        title="Удалить"
+                        aria-label={`Удалить ${item.name}`}
+                    >
+                        <FiTrash2 />
+                    </button>
                 </div>
             </td>
         </tr>

@@ -6,7 +6,7 @@ import {
     FiLayers,
     FiPlus,
     FiArrowRight,
-    FiTrendingUp
+    FiInbox
 } from 'react-icons/fi';
 import { fetchAllItem } from '../../../http/itemApi';
 import { fetchAllKategory } from '../../../http/KategoryApi';
@@ -25,9 +25,14 @@ const STAGE_LABELS = {
 export default function AdminSummary({ onNavigate }) {
     const [stats, setStats] = useState({
         itemsCount: 0,
-        categoriesCount: 0,
+        outOfStockCount: 0,
+        hiddenItemsCount: 0,
+        mainCategoriesCount: 0,
+        subCategoriesCount: 0,
         ordersCount: 0,
+        newOrdersCount: 0,
         reviewsCount: 0,
+        attentionReviewsCount: 0,
         recentOrders: [],
         averageRating: 0
     });
@@ -52,19 +57,32 @@ export default function AdminSummary({ onNavigate }) {
             const safeOrders = Array.isArray(orders) ? orders : [];
             const safeReviews = Array.isArray(reviews) ? reviews : [];
 
-            // Подсчет среднего рейтинга
             let avgRating = 0;
             if (safeReviews.length > 0) {
                 const totalRating = safeReviews.reduce((acc, r) => acc + (parseFloat(r.mark) || 0), 0);
                 avgRating = (totalRating / safeReviews.length).toFixed(1);
             }
 
+            const newOrdersCount = safeOrders.filter((o) => (o.orderStage || 'start') === 'start').length;
+            const attentionReviewsCount = safeReviews.filter(
+                (r) => parseInt(r.mark, 10) <= 2 || r.isShowed === false
+            ).length;
+            const outOfStockCount = safeItems.filter((i) => !i.isExist).length;
+            const hiddenItemsCount = safeItems.filter((i) => !i.isShowed).length;
+            const mainCategoriesCount = safeCategories.filter((c) => Number(c.parentId) === 0).length;
+            const subCategoriesCount = safeCategories.length - mainCategoriesCount;
+
             setStats({
                 itemsCount: safeItems.length,
-                categoriesCount: safeCategories.length,
+                outOfStockCount,
+                hiddenItemsCount,
+                mainCategoriesCount,
+                subCategoriesCount,
                 ordersCount: safeOrders.length,
+                newOrdersCount,
                 reviewsCount: safeReviews.length,
-                recentOrders: safeOrders.slice(-5).reverse(),
+                attentionReviewsCount,
+                recentOrders: [...safeOrders].sort((a, b) => (b.id || 0) - (a.id || 0)).slice(0, 6),
                 averageRating: avgRating
             });
         } catch (error) {
@@ -74,112 +92,109 @@ export default function AdminSummary({ onNavigate }) {
         }
     };
 
+    const formatOrderDate = (dateString) => {
+        if (!dateString) return '—';
+        return new Date(dateString).toLocaleDateString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
     return (
         <div className="admin-summary-page">
-            {/* Hero / Welcome */}
-            <div className="summary-hero">
-                <div className="hero-text">
-                    <h1 className="hero-title">Сводка магазина ONX</h1>
-                    <p className="hero-subtitle">
-                        Обзор ключевых показателей, каталога товаров и последних заказов
-                    </p>
-                </div>
-                <div className="hero-quick-actions">
-                    <button 
-                        type="button" 
-                        className="btn-quick-add"
-                        onClick={() => onNavigate('products')}
-                    >
-                        <FiPlus />
-                        <span>Добавить товар</span>
-                    </button>
-                    <button 
-                        type="button" 
+            <header className="summary-top-bar">
+                <h1 className="summary-title">Сводка</h1>
+                <div className="summary-quick-actions">
+                    <button
+                        type="button"
                         className="btn-quick-outline"
                         onClick={() => onNavigate('orders')}
                     >
                         <FiShoppingBag />
                         <span>Заказы</span>
                     </button>
+                    <button
+                        type="button"
+                        className="btn-quick-add"
+                        onClick={() => onNavigate('products', { openAdd: true })}
+                    >
+                        <FiPlus />
+                        <span>Добавить товар</span>
+                    </button>
                 </div>
-            </div>
+            </header>
 
-            {/* Metrics Grid */}
             <div className="metrics-grid">
-                <div className="metric-card card-purple" onClick={() => onNavigate('products')}>
+                <button type="button" className="metric-card" onClick={() => onNavigate('orders')}>
                     <div className="metric-header">
-                        <span className="metric-label">Товаров в каталоге</span>
-                        <div className="metric-icon-box">
-                            <FiPackage />
-                        </div>
+                        <span className="metric-label">Новые заказы</span>
+                        <FiShoppingBag className="metric-icon" />
                     </div>
                     <div className="metric-value">
-                        {isLoading ? '...' : stats.itemsCount}
+                        {isLoading ? '—' : stats.newOrdersCount}
                     </div>
                     <div className="metric-footer">
-                        <span className="metric-hint">В {stats.categoriesCount} категориях</span>
-                        <span className="metric-link">Управление <FiArrowRight /></span>
+                        <span className="metric-hint">Всего заказов: {stats.ordersCount}</span>
+                        <FiArrowRight className="metric-arrow" />
                     </div>
-                </div>
+                </button>
 
-                <div className="metric-card card-blue" onClick={() => onNavigate('orders')}>
+                <button type="button" className="metric-card" onClick={() => onNavigate('reviews')}>
                     <div className="metric-header">
-                        <span className="metric-label">Всего заказов</span>
-                        <div className="metric-icon-box">
-                            <FiShoppingBag />
-                        </div>
+                        <span className="metric-label">Требуют модерации</span>
+                        <FiMessageSquare className="metric-icon" />
                     </div>
                     <div className="metric-value">
-                        {isLoading ? '...' : stats.ordersCount}
+                        {isLoading ? '—' : stats.attentionReviewsCount}
                     </div>
                     <div className="metric-footer">
-                        <span className="metric-hint">Оформленных клиентами</span>
-                        <span className="metric-link">Смотреть заказы <FiArrowRight /></span>
+                        <span className="metric-hint">
+                            Отзывов: {stats.reviewsCount} · ★ {stats.averageRating || '—'}
+                        </span>
+                        <FiArrowRight className="metric-arrow" />
                     </div>
-                </div>
+                </button>
 
-                <div className="metric-card card-emerald" onClick={() => onNavigate('reviews')}>
+                <button type="button" className="metric-card" onClick={() => onNavigate('products')}>
                     <div className="metric-header">
-                        <span className="metric-label">Отзывы клиентов</span>
-                        <div className="metric-icon-box">
-                            <FiMessageSquare />
-                        </div>
+                        <span className="metric-label">Товары в каталоге</span>
+                        <FiPackage className="metric-icon" />
                     </div>
                     <div className="metric-value">
-                        {isLoading ? '...' : stats.reviewsCount}
+                        {isLoading ? '—' : stats.itemsCount}
                     </div>
                     <div className="metric-footer">
-                        <span className="metric-hint">Рейтинг: ⭐ {stats.averageRating || '—'} / 5</span>
-                        <span className="metric-link">Модерация <FiArrowRight /></span>
+                        <span className="metric-hint">
+                            Нет в наличии: {stats.outOfStockCount} · Скрыто: {stats.hiddenItemsCount}
+                        </span>
+                        <FiArrowRight className="metric-arrow" />
                     </div>
-                </div>
+                </button>
 
-                <div className="metric-card card-amber" onClick={() => onNavigate('categories')}>
+                <button type="button" className="metric-card" onClick={() => onNavigate('categories')}>
                     <div className="metric-header">
-                        <span className="metric-label">Категории и разделы</span>
-                        <div className="metric-icon-box">
-                            <FiLayers />
-                        </div>
+                        <span className="metric-label">Категории</span>
+                        <FiLayers className="metric-icon" />
                     </div>
                     <div className="metric-value">
-                        {isLoading ? '...' : stats.categoriesCount}
+                        {isLoading ? '—' : stats.mainCategoriesCount + stats.subCategoriesCount}
                     </div>
                     <div className="metric-footer">
-                        <span className="metric-hint">Иерархия каталога</span>
-                        <span className="metric-link">Настроить <FiArrowRight /></span>
+                        <span className="metric-hint">
+                            Главных: {stats.mainCategoriesCount} · Подкатегорий: {stats.subCategoriesCount}
+                        </span>
+                        <FiArrowRight className="metric-arrow" />
                     </div>
-                </div>
+                </button>
             </div>
 
-            {/* Recent Orders Section */}
-            <div className="summary-section">
+            <section className="summary-section">
                 <div className="section-header">
-                    <div className="section-title-group">
-                        <h2 className="section-title">Недавние заказы</h2>
-                        <span className="section-desc">Последние поступившие заказы клиентов</span>
-                    </div>
-                    <button 
-                        type="button" 
+                    <h2 className="section-title">Недавние заказы</h2>
+                    <button
+                        type="button"
                         className="btn-view-all"
                         onClick={() => onNavigate('orders')}
                     >
@@ -192,42 +207,51 @@ export default function AdminSummary({ onNavigate }) {
                         <table className="recent-orders-table">
                             <thead>
                                 <tr>
-                                    <th>№ Заказа</th>
+                                    <th>Номер</th>
+                                    <th>Дата</th>
                                     <th>Клиент</th>
                                     <th>Телефон</th>
-                                    <th>Сумма</th>
-                                    <th>Статус</th>
+                                    <th className="text-right">Сумма</th>
+                                    <th className="text-center">Статус</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {stats.recentOrders.map(order => (
-                                    <tr key={order.id} onClick={() => onNavigate('orders')}>
-                                        <td className="order-id">#{order.id}</td>
-                                        <td className="order-client">{order.name || 'Без имени'}</td>
-                                        <td className="order-phone">{order.phone || '—'}</td>
-                                        <td className="order-price">{order.price ? `${order.price} BYN` : '—'}</td>
-                                        <td>
-                                            {(() => {
-                                                const stage = STAGE_LABELS[order.orderStage] || { label: order.orderStage || 'Новый', variant: 'neutral' };
-                                                return (
-                                                    <AdminBadge variant={stage.variant} dot>
-                                                        {stage.label}
-                                                    </AdminBadge>
-                                                );
-                                            })()}
-                                        </td>
-                                    </tr>
-                                ))}
+                                {stats.recentOrders.map((order) => {
+                                    const stage = STAGE_LABELS[order.orderStage] || {
+                                        label: order.orderStage || 'Новый',
+                                        variant: 'neutral'
+                                    };
+                                    return (
+                                        <tr
+                                            key={order.id}
+                                            onClick={() => onNavigate('orders', { openOrderId: order.id })}
+                                            title="Открыть заказ"
+                                        >
+                                            <td className="order-id">#{order.id}</td>
+                                            <td className="order-date">{formatOrderDate(order.createdAt)}</td>
+                                            <td className="order-client">{order.name || 'Без имени'}</td>
+                                            <td className="order-phone">{order.phone || '—'}</td>
+                                            <td className="order-price text-right">
+                                                {order.price ? `${order.price} BYN` : '—'}
+                                            </td>
+                                            <td className="text-center">
+                                                <AdminBadge variant={stage.variant} dot>
+                                                    {stage.label}
+                                                </AdminBadge>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     ) : (
                         <div className="empty-orders-placeholder">
-                            <FiTrendingUp className="placeholder-icon" />
+                            <FiInbox className="placeholder-icon" />
                             <p>Заказов пока нет</p>
                         </div>
                     )}
                 </div>
-            </div>
+            </section>
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FiX, FiCheck, FiDollarSign, FiPercent } from 'react-icons/fi';
+import { useAdminFeedback } from '../../../shared/context/AdminFeedbackContext';
 import './ItemBulkPriceModal.scss';
 
 const ItemBulkPriceModal = ({
@@ -8,6 +9,7 @@ const ItemBulkPriceModal = ({
     selectedItems = [],
     onApplyPrices
 }) => {
+    const { showToast } = useAdminFeedback();
     const [mode, setMode] = useState('percent'); // 'percent', 'amount', 'fixed'
     const [val, setVal] = useState('');
     const [rounding, setRounding] = useState('round'); // 'round', 'none', '99'
@@ -40,13 +42,13 @@ const ItemBulkPriceModal = ({
 
     const handleApply = () => {
         const numVal = parseFloat(val);
-        if (isNaN(numVal) && mode !== 'fixed') {
-            alert('Введите корректное числовое значение!');
+        if (isNaN(numVal)) {
+            showToast({ message: 'Введите корректное числовое значение', type: 'error' });
             return;
         }
 
         const updates = {};
-        selectedItems.forEach(item => {
+        selectedItems.forEach((item) => {
             updates[item.id] = {
                 price: String(calculateNewPrice(item.price))
             };
@@ -58,7 +60,7 @@ const ItemBulkPriceModal = ({
 
     return (
         <div className="modal-overlay" onClick={onClose}>
-            <div className="modal-content-bulk-price" onClick={e => e.stopPropagation()}>
+            <div className="modal-content-bulk-price" onClick={(e) => e.stopPropagation()}>
                 <div className="modal-header">
                     <div className="header-icon-title">
                         <FiDollarSign className="header-icon" />
@@ -69,13 +71,12 @@ const ItemBulkPriceModal = ({
                             </p>
                         </div>
                     </div>
-                    <button type="button" className="close-btn" onClick={onClose}>
+                    <button type="button" className="close-btn" onClick={onClose} aria-label="Закрыть">
                         <FiX />
                     </button>
                 </div>
 
                 <div className="modal-body">
-                    {/* Режим изменения */}
                     <div className="form-group">
                         <label className="field-label">Тип изменения цены:</label>
                         <div className="mode-tabs">
@@ -91,7 +92,7 @@ const ItemBulkPriceModal = ({
                                 className={`mode-tab ${mode === 'amount' ? 'active' : ''}`}
                                 onClick={() => setMode('amount')}
                             >
-                                ± Сумма (₽)
+                                ± Сумма (BYN)
                             </button>
                             <button
                                 type="button"
@@ -103,30 +104,28 @@ const ItemBulkPriceModal = ({
                         </div>
                     </div>
 
-                    {/* Поле ввода значения */}
                     <div className="form-group">
                         <label className="field-label">
-                            {mode === 'percent' && 'Процент изменения (например: 10 для повышения на 10%, или -5 для скидки):'}
-                            {mode === 'amount' && 'Сумма изменения (например: 15 для повышения на 15 ₽, или -10):'}
-                            {mode === 'fixed' && 'Новая цена для всех выбранных товаров (₽):'}
+                            {mode === 'percent' && 'Процент изменения (например: 10 или -5 для скидки):'}
+                            {mode === 'amount' && 'Сумма изменения (например: 15 или -10 BYN):'}
+                            {mode === 'fixed' && 'Новая цена для выбранных товаров (BYN):'}
                         </label>
                         <div className="input-with-addon">
                             <input
                                 type="number"
                                 step="any"
                                 value={val}
-                                onChange={e => setVal(e.target.value)}
+                                onChange={(e) => setVal(e.target.value)}
                                 placeholder={mode === 'percent' ? '+10 или -10' : '100'}
                                 className="price-num-input"
                                 autoFocus
                             />
                             <span className="input-addon">
-                                {mode === 'percent' ? '%' : '₽'}
+                                {mode === 'percent' ? '%' : 'BYN'}
                             </span>
                         </div>
                     </div>
 
-                    {/* Округление */}
                     <div className="form-group">
                         <label className="field-label">Правило округления:</label>
                         <div className="rounding-options">
@@ -138,7 +137,7 @@ const ItemBulkPriceModal = ({
                                     checked={rounding === 'round'}
                                     onChange={() => setRounding('round')}
                                 />
-                                <span>До целых (150 ₽)</span>
+                                <span>До целых (150 BYN)</span>
                             </label>
                             <label className="radio-label">
                                 <input
@@ -148,7 +147,7 @@ const ItemBulkPriceModal = ({
                                     checked={rounding === '99'}
                                     onChange={() => setRounding('99')}
                                 />
-                                <span>Маркетинговое (149.99 ₽)</span>
+                                <span>Маркетинговое (149.99 BYN)</span>
                             </label>
                             <label className="radio-label">
                                 <input
@@ -163,21 +162,20 @@ const ItemBulkPriceModal = ({
                         </div>
                     </div>
 
-                    {/* Предпросмотр расчетов */}
                     {val !== '' && (
                         <div className="calc-preview">
                             <div className="calc-preview-title">Примеры перерасчета:</div>
                             <div className="calc-preview-list">
-                                {selectedItems.slice(0, 4).map(item => {
+                                {selectedItems.slice(0, 4).map((item) => {
                                     const oldP = parseFloat(item.price) || 0;
                                     const newP = calculateNewPrice(oldP);
                                     return (
                                         <div key={item.id} className="preview-row">
                                             <span className="preview-name">{item.name}</span>
                                             <div className="preview-prices">
-                                                <span className="p-old">{oldP} ₽</span>
-                                                <span className="p-arrow">➔</span>
-                                                <span className="p-new">{newP} ₽</span>
+                                                <span className="p-old">{oldP} BYN</span>
+                                                <span className="p-arrow">→</span>
+                                                <span className="p-new">{newP} BYN</span>
                                             </div>
                                         </div>
                                     );

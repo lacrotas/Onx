@@ -1,19 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { FiEdit2, FiTrash2 } from 'react-icons/fi';
 import { fetchAllQwestion, postQwestion, updateQwestion, deleteQwestion } from '../../../http/qwestionApi';
 import { useAdminTable } from '../shared/hooks/useAdminTable';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
 import { AdminTable } from '../shared/components/AdminTable';
 import { AdminModal } from '../shared/components/AdminModal';
+import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
 
 const COLUMNS = [
-    { label: 'ID', sortKey: 'id', width: '70px' },
+    { label: 'ID', sortKey: 'id', width: '68px' },
     { label: 'Вопрос', sortKey: 'qwestion', width: '35%' },
-    { label: 'Ответ / Описание' },
-    { label: 'Действия', align: 'right', width: '130px' }
+    { label: 'Ответ' },
+    { label: 'Действия', align: 'right', width: '96px' }
 ];
 
 export default function QuestionTable() {
+    const { showToast, confirm } = useAdminFeedback();
+
     const [questions, setQuestions] = useState([]);
     const [formData, setFormData] = useState({
         qwestion: '',
@@ -42,11 +45,7 @@ export default function QuestionTable() {
         initialSort: { key: 'id', direction: 'ascending' }
     });
 
-    useEffect(() => {
-        loadQuestions();
-    }, []);
-
-    const loadQuestions = async () => {
+    const loadQuestions = useCallback(async () => {
         setIsLoading(true);
         try {
             const data = await fetchAllQwestion();
@@ -56,7 +55,11 @@ export default function QuestionTable() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [setIsLoading]);
+
+    useEffect(() => {
+        loadQuestions();
+    }, [loadQuestions]);
 
     const handleOpenAdd = () => {
         setFormData({ qwestion: '', description: '' });
@@ -73,7 +76,7 @@ export default function QuestionTable() {
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = async (e) => {
@@ -81,8 +84,8 @@ export default function QuestionTable() {
         setIsSaving(true);
         try {
             const fd = new FormData();
-            fd.append("qwestion", formData.qwestion || '');
-            fd.append("description", formData.description || '');
+            fd.append('qwestion', formData.qwestion || '');
+            fd.append('description', formData.description || '');
 
             if (editingItem) {
                 await updateQwestion(editingItem.id, fd);
@@ -92,30 +95,42 @@ export default function QuestionTable() {
 
             await loadQuestions();
             closeModal();
+            showToast({
+                message: editingItem ? 'Вопрос обновлён' : 'Вопрос добавлен',
+                type: 'success'
+            });
         } catch (error) {
             console.error('Ошибка сохранения вопроса:', error);
-            alert('Ошибка при сохранении');
+            showToast({ message: 'Ошибка при сохранении вопроса', type: 'error' });
         } finally {
             setIsSaving(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm('Вы уверены, что хотите удалить этот вопрос?')) {
-            try {
-                await deleteQwestion(id);
-                await loadQuestions();
-            } catch (error) {
-                console.error('Ошибка удаления вопроса:', error);
-                alert('Ошибка при удалении');
-            }
+        const ok = await confirm({
+            title: 'Удалить вопрос?',
+            message: 'Вопрос и ответ будут удалены с сайта.',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger'
+        });
+        if (!ok) return;
+
+        try {
+            await deleteQwestion(id);
+            await loadQuestions();
+            showToast({ message: 'Вопрос удалён', type: 'success' });
+        } catch (error) {
+            console.error('Ошибка удаления вопроса:', error);
+            showToast({ message: 'Ошибка при удалении вопроса', type: 'error' });
         }
     };
 
     return (
         <div className="admin-page-container">
             <AdminPageHeader
-                title="Частые вопросы (FAQ)"
+                title="Вопросы / FAQ"
                 count={questions.length}
                 searchTerm={searchTerm}
                 onSearch={handleSearch}
@@ -133,17 +148,22 @@ export default function QuestionTable() {
                 isLoading={isLoading}
                 emptyMessage="Вопросы не найдены"
                 renderRow={(q) => (
-                    <tr key={q.id}>
-                        <td style={{ color: '#64748b', fontWeight: 600 }}>#{q.id}</td>
-                        <td style={{ fontWeight: 600 }}>{q.qwestion}</td>
-                        <td style={{ color: '#94a3b8', lineHeight: 1.5 }}>{q.description || '—'}</td>
-                        <td className="text-right">
+                    <tr
+                        key={q.id}
+                        className="clickable-row"
+                        onClick={() => handleOpenEdit(q)}
+                    >
+                        <td className="tabular-cell" style={{ color: 'var(--admin-text-muted)', fontWeight: 500 }}>#{q.id}</td>
+                        <td style={{ fontWeight: 500, color: 'var(--admin-text-main)' }}>{q.qwestion}</td>
+                        <td style={{ color: 'var(--admin-text-secondary)', lineHeight: 1.45 }}>{q.description || '—'}</td>
+                        <td className="text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="action-buttons-group">
                                 <button
                                     type="button"
                                     className="btn-action edit"
                                     onClick={() => handleOpenEdit(q)}
                                     title="Редактировать"
+                                    aria-label={`Редактировать вопрос #${q.id}`}
                                 >
                                     <FiEdit2 />
                                 </button>
@@ -152,6 +172,7 @@ export default function QuestionTable() {
                                     className="btn-action delete"
                                     onClick={() => handleDelete(q.id)}
                                     title="Удалить"
+                                    aria-label={`Удалить вопрос #${q.id}`}
                                 >
                                     <FiTrash2 />
                                 </button>
@@ -187,7 +208,7 @@ export default function QuestionTable() {
 
                 <div className="admin-form-group">
                     <label className="admin-form-label">
-                        Ответ / Описание <span className="required">*</span>
+                        Ответ <span className="required">*</span>
                     </label>
                     <textarea
                         name="description"
@@ -196,7 +217,7 @@ export default function QuestionTable() {
                         placeholder="Подробный ответ на вопрос"
                         required
                         className="admin-form-textarea"
-                        style={{ minHeight: '120px' }}
+                        style={{ minHeight: '110px' }}
                     />
                 </div>
             </AdminModal>

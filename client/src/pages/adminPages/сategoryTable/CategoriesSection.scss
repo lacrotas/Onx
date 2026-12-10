@@ -1,0 +1,17 @@
+@import '../shared/styles/adminTheme';
+
+.admin-categories-unified {
+    width: 100%;
+
+    .categories-pane.is-hidden {
+        display: none;
+    }
+}
+
+.categories-view-segmented {
+    @include apple-segmented-control;
+
+    .segmented-item {
+        @include apple-segmented-item;
+    }
+}

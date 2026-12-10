@@ -18,5 +18,13 @@
         min-height: 100vh;
         overflow-y: auto;
         @include scrollbar-custom;
+
+        .admin-tab-pane {
+            width: 100%;
+
+            &--hidden {
+                display: none;
+            }
+        }
     }
 }

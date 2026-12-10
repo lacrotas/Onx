@@ -7,48 +7,48 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 20px 32px;
-    background: $admin-bg-sidebar;
-    border-bottom: 1px solid $admin-border;
+    gap: 14px;
+    padding: 14px 28px;
+    @include translucent-bar;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
     flex-wrap: wrap;
 
     .header-left {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
+        flex-wrap: wrap;
 
         .header-title {
             margin: 0;
-            font-size: var(--admin-fs-h1, 26px);
+            font-size: var(--admin-fs-h1, 22px);
             font-family: var(--admin-font-heading);
-            font-weight: 700;
+            font-weight: 600;
             color: $admin-text-main;
             letter-spacing: -0.02em;
-            display: flex;
-            align-items: center;
-            gap: 10px;
+            display: inline-flex;
+            align-items: baseline;
+            gap: 8px;
         }
 
         .header-count {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 3px 11px;
-            font-size: 13px;
+            font-size: var(--admin-fs-body, 14px);
             font-family: var(--admin-font-medium);
-            font-weight: 600;
-            color: $admin-primary;
-            background: rgba($admin-primary, 0.15);
-            border: 1px solid rgba($admin-primary, 0.3);
-            border-radius: 999px;
+            font-weight: 500;
+            color: $admin-text-muted;
+            @include tabular-nums;
+        }
+
+        .header-title-extra {
+            display: flex;
+            align-items: center;
         }
     }
 
     .header-right {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         flex-wrap: wrap;
     }
 
@@ -56,42 +56,12 @@
         display: flex;
         align-items: center;
         gap: 10px;
+        flex-wrap: wrap;
 
         .admin-form-select {
-            height: var(--admin-input-height, 42px);
-            min-width: 190px;
-            padding: 0 36px 0 14px;
-            background-color: $admin-bg-input;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-            background-size: 16px;
-            border: 1px solid $admin-border;
-            border-radius: $admin-radius-md;
-            color: $admin-text-main;
-            font-size: var(--admin-fs-input, 15px);
-            outline: none;
-            cursor: pointer;
-            transition: $admin-transition;
-            box-sizing: border-box;
-            appearance: none;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-
-            &:hover {
-                border-color: $admin-border-hover;
-            }
-
-            &:focus {
-                border-color: $admin-border-focus;
-                box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
-            }
-
-            option {
-                background: #ffffff;
-                color: $admin-text-main;
-                padding: 8px 12px;
-            }
+            height: var(--admin-input-height, 36px);
+            min-width: 175px;
+            max-width: 240px;
         }
     }
 
@@ -102,39 +72,40 @@
 
         .search-icon {
             position: absolute;
-            left: 12px;
+            left: 11px;
             color: $admin-text-muted;
-            font-size: 16px;
+            font-size: 15px;
             pointer-events: none;
         }
 
         .search-input {
-            width: 250px;
-            height: var(--admin-input-height, 40px);
-            padding: 0 34px 0 36px;
+            width: 220px;
+            height: var(--admin-input-height, 36px);
+            padding: 0 30px 0 33px;
             background: $admin-bg-input;
             border: 1px solid $admin-border;
             border-radius: $admin-radius-md;
             color: $admin-text-main;
-            font-size: var(--admin-fs-input, 14.5px);
+            font-size: var(--admin-fs-input, 14px);
             font-family: var(--admin-font-main);
             outline: none;
-            transition: $admin-transition;
+            transition: width 0.2s #{$admin-ease}, border-color 0.16s #{$admin-ease}, background-color 0.16s #{$admin-ease}, box-shadow 0.16s #{$admin-ease};
 
             &::placeholder {
                 color: $admin-text-muted;
             }
 
             &:focus {
+                background: #ffffff;
                 border-color: $admin-border-focus;
-                box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
-                width: 280px;
+                box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
+                width: 256px;
             }
         }
 
         .search-clear-btn {
             position: absolute;
-            right: 8px;
+            right: 6px;
             background: none;
             border: none;
             color: $admin-text-muted;
@@ -144,11 +115,11 @@
             align-items: center;
             justify-content: center;
             border-radius: 50%;
-            transition: $admin-transition;
+            transition: $admin-transition-colors;
 
             &:hover {
                 color: $admin-text-main;
-                background: rgba(0, 0, 0, 0.05);
+                background: rgba(0, 0, 0, 0.06);
             }
         }
     }
@@ -162,22 +133,21 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            height: var(--admin-btn-height, 40px);
-            padding: 0 16px;
+            height: var(--admin-btn-height, 36px);
+            padding: 0 14px;
             background: $admin-success;
             border: none;
             border-radius: $admin-radius-md;
             color: #ffffff;
-            font-size: var(--admin-fs-small, 14px);
+            font-size: var(--admin-fs-small, 13px);
             font-family: var(--admin-font-medium);
-            font-weight: 600;
+            font-weight: 500;
             cursor: pointer;
-            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
-            transition: $admin-transition;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
 
             &:hover:not(:disabled) {
-                background: darken($admin-success, 6%);
-                transform: translateY(-1px);
+                background: darken($admin-success, 5%);
             }
 
             &:disabled {
@@ -190,16 +160,17 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            height: var(--admin-btn-height, 40px);
-            padding: 0 14px;
+            height: var(--admin-btn-height, 36px);
+            padding: 0 12px;
             background: #f5f5f7;
             border: 1px solid $admin-border;
             border-radius: $admin-radius-md;
             color: $admin-text-secondary;
-            font-size: var(--admin-fs-small, 14px);
+            font-size: var(--admin-fs-small, 13px);
             font-family: var(--admin-font-main);
             cursor: pointer;
-            transition: $admin-transition;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
 
             &:hover:not(:disabled) {
                 background: #e8e8ed;
@@ -208,80 +179,40 @@
         }
     }
 
-    .btn-export-excel {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        height: var(--admin-btn-height, 40px);
-        padding: 0 16px;
-        background: #ffffff;
-        color: #16a34a;
-        border: 1px solid rgba(22, 163, 74, 0.35);
-        border-radius: $admin-radius-md;
-        font-size: var(--admin-fs-small, 14px);
-        font-family: var(--admin-font-medium);
-        font-weight: 600;
-        cursor: pointer;
-        transition: $admin-transition;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        white-space: nowrap;
-
-        svg {
-            font-size: 16px;
-            color: #16a34a;
-            transition: transform 0.2s ease;
-        }
-
-        &:hover {
-            background: #16a34a;
-            color: #ffffff;
-            border-color: #16a34a;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
-
-            svg {
-                color: #ffffff;
-                transform: translateY(-1px);
-            }
-        }
-
-        &:active {
-            transform: translateY(0);
-        }
-
-        &:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-            box-shadow: none;
-        }
-    }
-
     .btn-add-primary {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        height: var(--admin-btn-height, 40px);
-        padding: 0 18px;
-        background: $admin-accent-gradient;
+        height: var(--admin-btn-height, 36px);
+        padding: 0 14px;
+        background: $admin-primary;
         border: none;
         border-radius: $admin-radius-md;
         color: #ffffff;
-        font-size: var(--admin-fs-small, 14px);
+        font-size: var(--admin-fs-small, 13px);
         font-family: var(--admin-font-medium);
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        box-shadow: 0 2px 10px rgba(0, 113, 227, 0.25);
-        transition: $admin-transition;
+        transition: $admin-transition-interactive;
+        white-space: nowrap;
+        @include tactile-press;
 
         &:hover {
-            opacity: 0.92;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 14px rgba(0, 113, 227, 0.35);
+            background: $admin-primary-hover;
         }
+    }
+}
 
-        &:active {
-            transform: translateY(0);
+@media (max-width: 768px) {
+    .admin-page-header {
+        padding: 12px 16px;
+
+        .search-box .search-input {
+            width: 180px;
+
+            &:focus {
+                width: 210px;
+            }
         }
     }
 }

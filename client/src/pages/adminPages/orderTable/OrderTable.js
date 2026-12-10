@@ -1,22 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { FiEdit2, FiTrash2, FiShoppingBag, FiChevronDown, FiCheck } from 'react-icons/fi';
 import { fetchAllOrders, updateOrder, deleteOrder } from '../../../http/orderApi';
 import { useAdminTable } from '../shared/hooks/useAdminTable';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
 import { AdminTable } from '../shared/components/AdminTable';
 import { AdminModal } from '../shared/components/AdminModal';
-import { AdminBadge } from '../shared/components/AdminBadge';
+import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
+import { useAdminShell } from '../shared/context/AdminShellContext';
 import './OrderTable.scss';
 
 const COLUMNS = [
-    { label: '№', sortKey: 'id', width: '80px' },
-    { label: 'Дата', sortKey: 'createdAt', width: '150px' },
+    { label: '№', sortKey: 'id', width: '76px' },
+    { label: 'Дата', sortKey: 'createdAt', width: '148px' },
     { label: 'Клиент', sortKey: 'name' },
     { label: 'Телефон', sortKey: 'phone' },
     { label: 'Оплата' },
-    { label: 'Сумма', sortKey: 'price', align: 'right', width: '130px' },
-    { label: 'Статус', sortKey: 'orderStage', align: 'center', width: '160px' },
-    { label: 'Действия', align: 'right', width: '130px' }
+    { label: 'Сумма', sortKey: 'price', align: 'right', width: '124px' },
+    { label: 'Статус', sortKey: 'orderStage', align: 'center', width: '156px' },
+    { label: 'Действия', align: 'right', width: '96px' }
 ];
 
 const ORDER_STAGES = [
@@ -34,6 +35,9 @@ const STAGE_LABELS = {
 };
 
 export default function OrderTable() {
+    const { showToast, confirm } = useAdminFeedback();
+    const { navIntent, clearNavIntent, refreshBadges } = useAdminShell();
+
     const [orders, setOrders] = useState([]);
     const [selectedStage, setSelectedStage] = useState('all');
     const [activeStatusDropdownId, setActiveStatusDropdownId] = useState(null);
@@ -73,9 +77,22 @@ export default function OrderTable() {
         initialSort: { key: 'id', direction: 'descending' }
     });
 
+    const loadOrders = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const data = await fetchAllOrders();
+            const safeData = Array.isArray(data) ? data : [];
+            setOrders(safeData);
+        } catch (error) {
+            console.error('Ошибка загрузки заказов:', error);
+        } finally {
+            setIsLoading(false);
+        }
+    }, [setIsLoading]);
+
     useEffect(() => {
         loadOrders();
-    }, []);
+    }, [loadOrders]);
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -99,42 +116,7 @@ export default function OrderTable() {
         };
     }, [activeStatusDropdownId]);
 
-    const loadOrders = async () => {
-        setIsLoading(true);
-        try {
-            const data = await fetchAllOrders();
-            const safeData = Array.isArray(data) ? data : [];
-            setOrders(safeData);
-        } catch (error) {
-            console.error('Ошибка загрузки заказов:', error);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const handleQuickStatusChange = async (orderId, newStage, e) => {
-        if (e) e.stopPropagation();
-        setActiveStatusDropdownId(null);
-
-        const currentOrder = orders.find(o => o.id === orderId);
-        if (!currentOrder || currentOrder.orderStage === newStage) return;
-
-        const previousOrders = [...orders];
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, orderStage: newStage } : o));
-        setUpdatingStatusId(orderId);
-
-        try {
-            await updateOrder(orderId, { orderStage: newStage });
-        } catch (error) {
-            console.error('Ошибка изменения статуса заказа:', error);
-            setOrders(previousOrders);
-            alert('Не удалось изменить статус заказа. Попробуйте еще раз.');
-        } finally {
-            setUpdatingStatusId(null);
-        }
-    };
-
-    const handleOpenEdit = (order) => {
+    const handleOpenEdit = useCallback((order) => {
         setFormData({
             name: order.name || '',
             adress: order.adress || '',
@@ -146,11 +128,46 @@ export default function OrderTable() {
             itemsJsonb: Array.isArray(order.itemsJsonb) ? order.itemsJsonb : []
         });
         openEditModal(order);
+    }, [openEditModal]);
+
+    useEffect(() => {
+        if (navIntent?.tab === 'orders' && navIntent.payload?.openOrderId && orders.length > 0) {
+            const target = orders.find((o) => String(o.id) === String(navIntent.payload.openOrderId));
+            if (target) {
+                handleOpenEdit(target);
+            }
+            clearNavIntent();
+        }
+    }, [navIntent, orders, handleOpenEdit, clearNavIntent]);
+
+    const handleQuickStatusChange = async (orderId, newStage, e) => {
+        if (e) e.stopPropagation();
+        setActiveStatusDropdownId(null);
+
+        const currentOrder = orders.find((o) => o.id === orderId);
+        if (!currentOrder || currentOrder.orderStage === newStage) return;
+
+        const previousOrders = [...orders];
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, orderStage: newStage } : o)));
+        setUpdatingStatusId(orderId);
+
+        try {
+            await updateOrder(orderId, { orderStage: newStage });
+            refreshBadges();
+            const stageLabel = STAGE_LABELS[newStage]?.label || newStage;
+            showToast({ message: `Заказ #${orderId}: ${stageLabel}`, type: 'success', duration: 2400 });
+        } catch (error) {
+            console.error('Ошибка изменения статуса заказа:', error);
+            setOrders(previousOrders);
+            showToast({ message: 'Не удалось изменить статус заказа', type: 'error' });
+        } finally {
+            setUpdatingStatusId(null);
+        }
     };
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = async (e) => {
@@ -170,24 +187,35 @@ export default function OrderTable() {
             });
 
             await loadOrders();
+            refreshBadges();
             closeModal();
+            showToast({ message: `Заказ #${editingItem.id} обновлён`, type: 'success' });
         } catch (error) {
             console.error('Ошибка обновления заказа:', error);
-            alert('Ошибка при сохранении заказа');
+            showToast({ message: 'Ошибка при сохранении заказа', type: 'error' });
         } finally {
             setIsSaving(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm(`Удалить заказ #${id}?`)) {
-            try {
-                await deleteOrder(id);
-                await loadOrders();
-            } catch (error) {
-                console.error('Ошибка удаления заказа:', error);
-                alert('Ошибка при удалении заказа');
-            }
+        const ok = await confirm({
+            title: `Удалить заказ #${id}?`,
+            message: 'Информация о заказе будет удалена без возможности восстановления.',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger'
+        });
+        if (!ok) return;
+
+        try {
+            await deleteOrder(id);
+            await loadOrders();
+            refreshBadges();
+            showToast({ message: `Заказ #${id} удалён`, type: 'success' });
+        } catch (error) {
+            console.error('Ошибка удаления заказа:', error);
+            showToast({ message: 'Ошибка при удалении заказа', type: 'error' });
         }
     };
 
@@ -212,10 +240,11 @@ export default function OrderTable() {
                 onSearch={handleSearch}
                 searchPlaceholder="Поиск по имени, номеру, телефону..."
             >
-                {/* Вкладки стадий заказа */}
-                <div className="order-stage-tabs">
+                <div className="order-stage-tabs" role="tablist" aria-label="Фильтр заказов по статусу">
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={selectedStage === 'all'}
                         className={`stage-tab-btn ${selectedStage === 'all' ? 'active' : ''}`}
                         onClick={() => setSelectedStage('all')}
                     >
@@ -223,31 +252,39 @@ export default function OrderTable() {
                     </button>
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={selectedStage === 'start'}
                         className={`stage-tab-btn ${selectedStage === 'start' ? 'active' : ''}`}
                         onClick={() => setSelectedStage('start')}
                     >
-                        Новые ({orders.filter(o => o.orderStage === 'start').length})
+                        Новые ({orders.filter((o) => o.orderStage === 'start').length})
                     </button>
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={selectedStage === 'inProcess'}
                         className={`stage-tab-btn ${selectedStage === 'inProcess' ? 'active' : ''}`}
                         onClick={() => setSelectedStage('inProcess')}
                     >
-                        В обработке ({orders.filter(o => o.orderStage === 'inProcess').length})
+                        В обработке ({orders.filter((o) => o.orderStage === 'inProcess').length})
                     </button>
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={selectedStage === 'finished'}
                         className={`stage-tab-btn ${selectedStage === 'finished' ? 'active' : ''}`}
                         onClick={() => setSelectedStage('finished')}
                     >
-                        Завершенные ({orders.filter(o => o.orderStage === 'finished').length})
+                        Завершенные ({orders.filter((o) => o.orderStage === 'finished').length})
                     </button>
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={selectedStage === 'canceled'}
                         className={`stage-tab-btn ${selectedStage === 'canceled' ? 'active' : ''}`}
                         onClick={() => setSelectedStage('canceled')}
                     >
-                        Отмененные ({orders.filter(o => o.orderStage === 'canceled').length})
+                        Отмененные ({orders.filter((o) => o.orderStage === 'canceled').length})
                     </button>
                 </div>
             </AdminPageHeader>
@@ -261,26 +298,32 @@ export default function OrderTable() {
                 isLoading={isLoading}
                 emptyMessage="Заказы не найдены"
                 renderRow={(order, index) => {
-                    const stageConfig = STAGE_LABELS[order.orderStage] || { label: order.orderStage || 'Новый', variant: 'neutral' };
+                    const stageConfig = STAGE_LABELS[order.orderStage] || {
+                        label: order.orderStage || 'Новый',
+                        variant: 'neutral'
+                    };
                     const isOpen = activeStatusDropdownId === order.id;
                     const isUpdating = updatingStatusId === order.id;
                     const isNearBottom = filteredItems.length > 2 && index >= filteredItems.length - 2;
 
                     return (
-                        <tr key={order.id}>
-                            <td style={{ color: '#818cf8', fontWeight: 700 }}>#{order.id}</td>
-                            <td style={{ color: '#94a3b8', fontSize: '12.5px' }}>{formatDate(order.createdAt)}</td>
-                            <td style={{ fontWeight: 600 }}>{order.name || 'Без имени'}</td>
-                            <td style={{ color: '#94a3b8' }}>{order.phone || '—'}</td>
-                            <td>
-                                <span style={{ fontSize: '12.5px', color: '#94a3b8' }}>
-                                    {order.payment || 'Не указана'}
-                                </span>
-                            </td>
-                            <td className="text-right" style={{ fontWeight: 700 }}>
+                        <tr
+                            key={order.id}
+                            className="clickable-row"
+                            onClick={() => handleOpenEdit(order)}
+                        >
+                            <td className="order-id-cell tabular-cell">#{order.id}</td>
+                            <td className="order-date-cell tabular-cell">{formatDate(order.createdAt)}</td>
+                            <td className="order-client-cell">{order.name || 'Без имени'}</td>
+                            <td className="order-phone-cell tabular-cell">{order.phone || '—'}</td>
+                            <td className="order-payment-cell">{order.payment || 'Не указана'}</td>
+                            <td className="text-right order-price-cell tabular-cell">
                                 {order.price ? `${order.price} BYN` : '0 BYN'}
                             </td>
-                            <td className="text-center status-col-cell">
+                            <td
+                                className="text-center status-col-cell"
+                                onClick={(e) => e.stopPropagation()}
+                            >
                                 <div
                                     className="status-select-container"
                                     ref={isOpen ? dropdownMenuRef : null}
@@ -290,7 +333,7 @@ export default function OrderTable() {
                                         className={`status-badge-trigger status-${stageConfig.variant} ${isOpen ? 'open' : ''} ${isUpdating ? 'updating' : ''}`}
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            setActiveStatusDropdownId(prev => prev === order.id ? null : order.id);
+                                            setActiveStatusDropdownId((prev) => (prev === order.id ? null : order.id));
                                         }}
                                         title="Нажмите, чтобы изменить статус"
                                         disabled={isUpdating}
@@ -302,7 +345,7 @@ export default function OrderTable() {
 
                                     {isOpen && (
                                         <div className={`status-dropdown-menu ${isNearBottom ? 'drop-up' : ''}`}>
-                                            <div className="status-dropdown-header">Сменить статус:</div>
+                                            <div className="status-dropdown-header">Сменить статус</div>
                                             {ORDER_STAGES.map((stage) => {
                                                 const isCurrent = (order.orderStage || 'start') === stage.key;
                                                 return (
@@ -324,13 +367,14 @@ export default function OrderTable() {
                                     )}
                                 </div>
                             </td>
-                            <td className="text-right">
+                            <td className="text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="action-buttons-group">
                                     <button
                                         type="button"
                                         className="btn-action edit"
                                         onClick={() => handleOpenEdit(order)}
-                                        title="Просмотр и редактирование"
+                                        title="Открыть заказ"
+                                        aria-label={`Открыть заказ #${order.id}`}
                                     >
                                         <FiEdit2 />
                                     </button>
@@ -339,6 +383,7 @@ export default function OrderTable() {
                                         className="btn-action delete"
                                         onClick={() => handleDelete(order.id)}
                                         title="Удалить"
+                                        aria-label={`Удалить заказ #${order.id}`}
                                     >
                                         <FiTrash2 />
                                     </button>
@@ -349,7 +394,6 @@ export default function OrderTable() {
                 }}
             />
 
-            {/* Модальное окно просмотра / редактирования заказа */}
             <AdminModal
                 isOpen={isModalOpen}
                 onClose={closeModal}
@@ -358,7 +402,7 @@ export default function OrderTable() {
                 onSubmit={handleSubmit}
                 isSubmitting={isSaving}
                 submitText="Сохранить изменения"
-                maxWidth="760px"
+                maxWidth="720px"
             >
                 <div className="admin-form-row">
                     <div className="admin-form-group">
@@ -380,6 +424,7 @@ export default function OrderTable() {
                         <label className="admin-form-label">Итоговая сумма (BYN)</label>
                         <input
                             type="number"
+                            step="any"
                             name="price"
                             value={formData.price}
                             onChange={handleInputChange}
@@ -446,7 +491,6 @@ export default function OrderTable() {
                     />
                 </div>
 
-                {/* Состав заказа (товары) */}
                 <div className="order-items-section">
                     <h3 className="section-subtitle">
                         <FiShoppingBag /> Состав заказа ({formData.itemsJsonb.length})
@@ -463,10 +507,9 @@ export default function OrderTable() {
                                                 rel="noopener noreferrer"
                                                 className="item-name item-link"
                                                 title="Перейти к товару на сайте"
-                                                style={{ color: 'var(--admin-primary)', textDecoration: 'none', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                             >
                                                 {item.name || `Товар #${item.id || item.itemId}`}
-                                                <span style={{ fontSize: '11px', opacity: 0.7 }}>↗</span>
+                                                <span className="item-link-arrow">↗</span>
                                             </a>
                                         ) : (
                                             <span className="item-name">{item.name || `Товар #${item.id}`}</span>
@@ -482,7 +525,7 @@ export default function OrderTable() {
                             ))}
                         </div>
                     ) : (
-                        <p style={{ color: '#64748b', fontSize: '13px' }}>Товары не указаны</p>
+                        <p className="order-items-empty">Товары не указаны</p>
                     )}
                 </div>
             </AdminModal>

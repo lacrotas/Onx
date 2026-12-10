@@ -3,7 +3,6 @@ import { useHistory } from 'react-router-dom';
 import {
     FiBarChart2,
     FiPackage,
-    FiLayers,
     FiGrid,
     FiFilter,
     FiSliders,
@@ -15,37 +14,32 @@ import {
     FiChevronRight,
     FiExternalLink
 } from 'react-icons/fi';
+import { useAdminShell } from '../context/AdminShellContext';
 import './AdminSidebar.scss';
 
 const NAV_GROUPS = [
     {
-        title: "Обзор",
+        title: 'Работа',
         items: [
-            { id: 'summary', label: 'Сводка', icon: FiBarChart2 }
+            { id: 'summary', label: 'Сводка', icon: FiBarChart2 },
+            { id: 'orders', label: 'Заказы', icon: FiShoppingBag, badgeKey: 'newOrdersCount', badgeTone: 'info' },
+            { id: 'reviews', label: 'Отзывы', icon: FiMessageSquare, badgeKey: 'attentionReviewsCount', badgeTone: 'warning' }
         ]
     },
     {
-        title: "Каталог",
+        title: 'Каталог',
         items: [
             { id: 'products', label: 'Товары', icon: FiPackage },
-            { id: 'mainCategories', label: 'Главные категории', icon: FiLayers },
             { id: 'categories', label: 'Категории', icon: FiGrid },
             { id: 'filters', label: 'Фильтры', icon: FiFilter },
-            { id: 'itemGroup', label: 'Группы товаров', icon: FiSliders },
+            { id: 'itemGroup', label: 'Группы товаров', icon: FiSliders }
         ]
     },
     {
-        title: "Продажи",
-        items: [
-            { id: 'orders', label: 'Заказы', icon: FiShoppingBag },
-            { id: 'reviews', label: 'Отзывы', icon: FiMessageSquare },
-        ]
-    },
-    {
-        title: "Контент",
+        title: 'Витрина',
         items: [
             { id: 'sliders', label: 'Слайдеры', icon: FiImage },
-            { id: 'qwestion', label: 'Вопросы / FAQ', icon: FiHelpCircle },
+            { id: 'qwestion', label: 'Вопросы / FAQ', icon: FiHelpCircle }
         ]
     }
 ];
@@ -57,6 +51,11 @@ export function AdminSidebar({
     onToggleCollapse
 }) {
     const history = useHistory();
+    const { badges } = useAdminShell();
+
+    const normalizedActive = activeComponent === 'mainCategories'
+        ? 'categories'
+        : (activeComponent === 'questions' ? 'qwestion' : activeComponent);
 
     const handleItemClick = (id) => {
         onMenuClick(id);
@@ -69,30 +68,30 @@ export function AdminSidebar({
 
     return (
         <aside className={`admin-modern-sidebar ${isCollapsed ? 'collapsed' : ''}`}>
-            {/* Header / Logo */}
             <div className="sidebar-brand">
                 <div className="brand-logo">
-                    {!isCollapsed && <span className="logo-text">Панель управления</span>}
+                    {!isCollapsed && <span className="logo-text">ONX · Управление</span>}
                 </div>
                 <button
                     type="button"
                     className="sidebar-collapse-btn"
                     onClick={onToggleCollapse}
-                    title={isCollapsed ? "Развернуть меню" : "Свернуть меню"}
+                    title={isCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+                    aria-label={isCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
                 >
                     {isCollapsed ? <FiChevronRight /> : <FiChevronLeft />}
                 </button>
             </div>
 
-            {/* Navigation Groups */}
-            <div className="sidebar-scrollable">
-                {NAV_GROUPS.map((group, groupIdx) => (
-                    <div key={groupIdx} className="nav-group">
+            <nav className="sidebar-scrollable" aria-label="Разделы админки">
+                {NAV_GROUPS.map((group) => (
+                    <div key={group.title} className="nav-group">
                         {!isCollapsed && <div className="group-title">{group.title}</div>}
                         <ul className="group-list">
                             {group.items.map((item) => {
                                 const Icon = item.icon;
-                                const isActive = activeComponent === item.id;
+                                const isActive = normalizedActive === item.id;
+                                const badgeCount = item.badgeKey ? (badges[item.badgeKey] || 0) : 0;
 
                                 return (
                                     <li key={item.id} className="nav-item-wrapper">
@@ -104,7 +103,14 @@ export function AdminSidebar({
                                         >
                                             <Icon className="nav-icon" />
                                             {!isCollapsed && <span className="nav-label">{item.label}</span>}
-                                            {isActive && <div className="active-indicator" />}
+                                            {badgeCount > 0 && (
+                                                <span
+                                                    className={`nav-badge tone-${item.badgeTone || 'info'} ${isCollapsed ? 'is-compact' : ''}`}
+                                                    title={`${badgeCount}`}
+                                                >
+                                                    {isCollapsed ? '' : badgeCount}
+                                                </span>
+                                            )}
                                         </button>
                                     </li>
                                 );
@@ -112,18 +118,17 @@ export function AdminSidebar({
                         </ul>
                     </div>
                 ))}
-            </div>
+            </nav>
 
-            {/* Footer */}
             <div className="sidebar-footer">
                 <button
                     type="button"
                     className="footer-btn"
                     onClick={handleGoToShop}
-                    title={isCollapsed ? "Перейти в магазин" : undefined}
+                    title={isCollapsed ? 'Открыть витрину' : undefined}
                 >
                     <FiExternalLink className="footer-icon" />
-                    {!isCollapsed && <span>Перейти в магазин</span>}
+                    {!isCollapsed && <span>Открыть витрину</span>}
                 </button>
             </div>
         </aside>

@@ -1,0 +1,105 @@
+@import '../styles/adminTheme';
+
+.admin-toast-viewport {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 2800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    max-width: min(460px, calc(100vw - 32px));
+
+    .admin-toast {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        @include translucent-bar;
+        border: 1px solid $admin-border;
+        border-radius: 999px;
+        box-shadow: $admin-shadow-lg;
+        color: $admin-text-main;
+        font-size: var(--admin-fs-small, 13px);
+        font-family: var(--admin-font-medium);
+        font-weight: 500;
+        animation: toastSlideIn 0.22s #{$admin-ease};
+
+        .toast-icon {
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        &.toast-success .toast-icon {
+            color: $admin-success;
+        }
+
+        &.toast-error {
+            border-color: rgba($admin-danger, 0.35);
+
+            .toast-icon {
+                color: $admin-danger;
+            }
+        }
+
+        &.toast-info .toast-icon {
+            color: $admin-primary;
+        }
+
+        .toast-message {
+            line-height: 1.35;
+        }
+
+        .toast-action-btn {
+            border: none;
+            background: rgba($admin-primary, 0.1);
+            color: $admin-primary;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover {
+                background: rgba($admin-primary, 0.18);
+            }
+        }
+
+        .toast-close-btn {
+            border: none;
+            background: transparent;
+            color: $admin-text-muted;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: $admin-transition-colors;
+
+            &:hover {
+                background: rgba(0, 0, 0, 0.06);
+                color: $admin-text-main;
+            }
+        }
+    }
+}
+
+@keyframes toastSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
