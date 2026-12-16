@@ -66,6 +66,10 @@ const Attribute = sequelize.define('attribute', {
         type: DataTypes.ARRAY(DataTypes.STRING),
         defaultValue: []
     },
+    colorMap: {
+        type: DataTypes.JSONB,
+        defaultValue: {}
+    },
     filterIndex: { type: DataTypes.INTEGER },
 
 })
@@ -93,6 +97,17 @@ const Item = sequelize.define('item', {
     isExist: { type: DataTypes.BOOLEAN },
     isShowed: { type: DataTypes.BOOLEAN },
     // Ручной порядок сортировки "по умолчанию": меньше — выше, при равенстве — по названию
+    sortOrder: { type: DataTypes.INTEGER, defaultValue: 0, allowNull: false },
+    badgeIds: {
+        type: DataTypes.ARRAY(DataTypes.INTEGER),
+        defaultValue: [],
+        allowNull: false
+    },
+})
+const Badge = sequelize.define('badge', {
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    name: { type: DataTypes.STRING(60), allowNull: false },
+    color: { type: DataTypes.STRING(16), allowNull: false, defaultValue: '#e11d48' },
     sortOrder: { type: DataTypes.INTEGER, defaultValue: 0, allowNull: false },
 })
 const ItemGroup = sequelize.define('itemGroup', {
@@ -165,6 +180,7 @@ module.exports = {
     Attribute,
     ItemGroup,
     Item,
+    Badge,
     Review,
     Order,
     Busket

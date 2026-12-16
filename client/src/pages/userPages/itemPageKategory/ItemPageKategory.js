@@ -18,9 +18,12 @@ import { ProductPageSkeleton, ItemCardSkeleton } from '../../../components/skele
 import NotFoundPage from '../notFoundPage/NotFoundPage';
 import { Helmet } from 'react-helmet-async';
 import { compareItemsDefault, compareSubcategoriesDefault } from '../../../utils/defaultSort';
+import { countActiveFilters } from '../../../utils/filterHelpers';
+import { useBadges } from '../../../http/badgeApi';
 
 const ItemPageKategory = () => {
     const { allias, mainAllias } = useParams();
+    const { badgeMap } = useBadges();
     const [items, setItems] = useState([]);
     const [filters, setFilters] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -33,29 +36,29 @@ const ItemPageKategory = () => {
     const [category, setCategory] = useState(null);
     const [allCategory, setAllCategory] = useState(null);
     const [mainCategory, setMainCategory] = useState(null);
-    const [openFilters, setOpenFilters] = useState({});
     const [mobileFilters, setMobileFilters] = useState(false);
     const [isSortOpen, setIsSortOpen] = useState(false);
     const sortRef = useRef(null);
 
-    // Блокировка скролла при открытии фильтров
+    // Блокировка скролла и закрытие по Escape при открытии фильтров
     useEffect(() => {
-        if (mobileFilters) {
-            document.body.style.overflow = 'hidden';
-        } else {
+        if (!mobileFilters) {
             document.body.style.overflow = 'unset';
+            return undefined;
         }
+
+        document.body.style.overflow = 'hidden';
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setMobileFilters(false);
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
         return () => {
             document.body.style.overflow = 'unset';
+            document.removeEventListener('keydown', handleKeyDown);
         };
     }, [mobileFilters]);
-
-    const toggleFilter = (filterId) => {
-        setOpenFilters(prev => ({
-            ...prev,
-            [filterId]: !prev[filterId]
-        }));
-    };
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -75,6 +78,8 @@ const ItemPageKategory = () => {
             try {
                 setLoading(true);
                 setNotFound(false);
+                setSelectedFilters({});
+                setMobileFilters(false);
 
                 if (!allias || !mainAllias) {
                     setNotFound(true);
@@ -177,7 +182,7 @@ const ItemPageKategory = () => {
         } else if (filter.buttonType === 'check') {
             const [checked] = args;
             setSelectedFilters(prev => ({ ...prev, [filterId]: checked }));
-        } else if (filter.buttonType === 'select') {
+        } else if (filter.buttonType === 'select' || filter.buttonType === 'color') {
             const [value, isChecked] = args;
             setSelectedFilters(prev => {
                 const currentValues = Array.isArray(prev[filterId]) ? prev[filterId] : [];
@@ -204,10 +209,10 @@ const ItemPageKategory = () => {
                     result = result.filter(item => {
                         const itemValue = item.specificationsJSONB?.[filter.name];
                         if (itemValue === undefined || itemValue === null) return false;
-                        const numValue = parseFloat(itemValue);
+                        const numValue = parseFloat(String(itemValue).replace(',', '.'));
                         if (isNaN(numValue)) return false;
-                        const minNum = min !== '' ? parseFloat(min) : -Infinity;
-                        const maxNum = max !== '' ? parseFloat(max) : Infinity;
+                        const minNum = min !== '' ? parseFloat(String(min).replace(',', '.')) : -Infinity;
+                        const maxNum = max !== '' ? parseFloat(String(max).replace(',', '.')) : Infinity;
                         return numValue >= minNum && numValue <= maxNum;
                     });
                 }
@@ -215,11 +220,11 @@ const ItemPageKategory = () => {
                 if (filterValue) {
                     result = result.filter(item => item.specificationsJSONB?.[filter.name] === 'true');
                 }
-            } else if (filter.buttonType === 'select') {
+            } else if (filter.buttonType === 'select' || filter.buttonType === 'color') {
                 if (Array.isArray(filterValue) && filterValue.length > 0) {
                     result = result.filter(item => {
                         const itemValue = item.specificationsJSONB?.[filter.name];
-                        return itemValue !== undefined && filterValue.includes(itemValue);
+                        return itemValue !== undefined && filterValue.includes(String(itemValue).trim());
                     });
                 }
             }
@@ -230,6 +235,11 @@ const ItemPageKategory = () => {
     const filteredAndSortedItems = useMemo(() => {
         return sortItems(filteredItems);
     }, [filteredItems, sortOption]);
+
+    const activeFilterCount = useMemo(
+        () => countActiveFilters(selectedFilters, filters),
+        [selectedFilters, filters]
+    );
 
     const renderStars = (rating) => {
         const stars = [];
@@ -349,12 +359,12 @@ const ItemPageKategory = () => {
                             mobileFilters={mobileFilters}
                             setMobileFilters={setMobileFilters}
                             filters={filters}
-                            openFilters={openFilters}
-                            toggleFilter={toggleFilter}
                             selectedFilters={selectedFilters}
                             handleFilterChange={handleFilterChange}
                             setSelectedFilters={setSelectedFilters}
                             items={items}
+                            activeFilterCount={activeFilterCount}
+                            filteredCount={filteredAndSortedItems.length}
                         />
                     )}
 
@@ -365,9 +375,16 @@ const ItemPageKategory = () => {
                             <div className="header-actions">
                                 {items.length > 0 && (
                                     <>
-                                        <button className="mobile-filter-btn" onClick={() => setMobileFilters(!mobileFilters)}>
-                                            <LiaFilterSolid size={20} />
+                                        <button
+                                            type="button"
+                                            className="mobile-filter-btn"
+                                            onClick={() => setMobileFilters(!mobileFilters)}
+                                        >
+                                            <LiaFilterSolid size={18} />
                                             <span>Фильтры</span>
+                                            {activeFilterCount > 0 && (
+                                                <span className="mobile-filter-badge">{activeFilterCount}</span>
+                                            )}
                                         </button>
 
                                         <div className="sorting-section" ref={sortRef}>
@@ -443,6 +460,7 @@ const ItemPageKategory = () => {
                                                 renderStars={renderStars}
                                                 mainAlias={mainAllias}
                                                 alias={allias}
+                                                badgeMap={badgeMap}
                                             />
                                         )}
                                     </AddToCart>

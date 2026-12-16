@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { FiEdit2, FiCopy, FiTrash2 } from 'react-icons/fi';
+import { hexToBadgeRgba, resolveItemBadges } from '../../../../../utils/badges';
 import './ItemTableRow.scss';
 
 const ItemTableRow = ({
     item,
+    badgeMap,
     isSelected = false,
     onToggleSelect,
     getCategoryName,
@@ -81,6 +83,10 @@ const ItemTableRow = ({
         }
     };
 
+    const itemBadges = resolveItemBadges(item, badgeMap, { respectStock: false });
+    const visibleBadges = itemBadges.slice(0, 2);
+    const hiddenBadges = itemBadges.slice(2);
+
     return (
         <tr className={isSelected ? 'selected-row' : undefined}>
             <td className="checkbox-cell" onClick={(e) => e.stopPropagation()}>
@@ -106,12 +112,38 @@ const ItemTableRow = ({
                 </div>
             </td>
             <td className="item-title-col">
-                <div className="item-main-name" title={item.name}>{item.name}</div>
-                {item.barcode && (
-                    <div className="item-barcode-line" title="Артикул товара">
-                        Арт. {item.barcode}
+                <div className="item-title-cell-inner">
+                    <div className="item-title-info">
+                        <div className="item-main-name" title={item.name}>{item.name}</div>
+                        {item.barcode && (
+                            <div className="item-barcode-line" title="Артикул товара">
+                                Арт. {item.barcode}
+                            </div>
+                        )}
                     </div>
-                )}
+                    {visibleBadges.length > 0 && (
+                        <div className="item-badges-inline">
+                            {visibleBadges.map((badge) => (
+                                <span
+                                    key={badge.id}
+                                    className="admin-item-badge-pill"
+                                    style={{ backgroundColor: hexToBadgeRgba(badge.color) }}
+                                    title={badge.name}
+                                >
+                                    {badge.name}
+                                </span>
+                            ))}
+                            {hiddenBadges.length > 0 && (
+                                <span
+                                    className="admin-item-badge-more"
+                                    title={hiddenBadges.map((b) => b.name).join(', ')}
+                                >
+                                    +{hiddenBadges.length}
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
             </td>
             <td onClick={(e) => e.stopPropagation()}>
                 <div className="price-input-wrapper">

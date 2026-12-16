@@ -2,9 +2,11 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { FiCheck, FiShoppingCart, FiBell } from "react-icons/fi";
 import { ITEM_PREVIEW_ROUTE } from "../../../appRouter/Const";
+import ProductBadges from '../../../../components/productBadges/ProductBadges';
+import { resolveItemBadges } from '../../../../utils/badges';
 import './ItemCard.scss';
 
-const ItemCard = ({ item, isInCart, onAddToCart, renderStars, categoryName, alias, mainAlias }) => {
+const ItemCard = ({ item, isInCart, onAddToCart, renderStars, categoryName, alias, mainAlias, badgeMap }) => {
     // Кастомный рендер звезд для нового стиля
     const renderModernStars = (rating) => {
         const rounded = Math.round(rating || 0);
@@ -19,6 +21,7 @@ const ItemCard = ({ item, isInCart, onAddToCart, renderStars, categoryName, alia
     const targetPath = item.productUrl || (resolvedMainAlias && resolvedAlias
         ? `/${resolvedMainAlias}/${resolvedAlias}/${resolvedItemAlias}`
         : (resolvedAlias ? `/${resolvedAlias}/${resolvedItemAlias}` : `/item/${resolvedItemAlias}`));
+    const visibleBadges = resolveItemBadges(item, badgeMap, { respectStock: true });
 
     return (
         <div className={`card ${!item.isExist ? 'out-of-stock' : ''}`}>
@@ -30,6 +33,7 @@ const ItemCard = ({ item, isInCart, onAddToCart, renderStars, categoryName, alia
                 }}
             >
                 <div className="card-img-wrapper">
+                    <ProductBadges badges={visibleBadges} variant="card" />
                     {item.images && item.images.length > 0 ? (
                         <img
                             src={`${process.env.REACT_APP_API_URL}static/images/${item.images[0]}`}

@@ -191,6 +191,16 @@ const start = async () => {
         } catch (colErr) {
             console.error('Error ensuring sortOrder column:', colErr.message);
         }
+        try {
+            await sequelize.query('ALTER TABLE items ADD COLUMN IF NOT EXISTS "badgeIds" INTEGER[] NOT NULL DEFAULT \'{}\';');
+        } catch (colErr) {
+            console.error('Error ensuring badgeIds column:', colErr.message);
+        }
+        try {
+            await sequelize.query('ALTER TABLE attributes ADD COLUMN IF NOT EXISTS "colorMap" JSONB NOT NULL DEFAULT \'{}\'::jsonb;');
+        } catch (colErr) {
+            console.error('Error ensuring colorMap column:', colErr.message);
+        }
         app.listen(PORT, () => console.log(`server start on port ${PORT}`));
     } catch (e) {
         console.log(e);

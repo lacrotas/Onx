@@ -117,6 +117,171 @@
                     }
                 }
             }
+
+            .modal-preview-box {
+                margin-top: 18px;
+                padding: 12px;
+                border-radius: $admin-radius-md;
+                background: #fbfbfd;
+                border: 1px solid $admin-border;
+
+                .modal-preview-caption {
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    color: $admin-text-muted;
+                    margin-bottom: 8px;
+                }
+
+                .modal-preview-card {
+                    background: #f5f5f7;
+                    border-radius: 14px;
+                    padding: 12px 14px;
+                    color: #27272a;
+                    font-size: 13px;
+
+                    .mini-title {
+                        font-weight: 600;
+                        color: #18181b;
+                        margin-bottom: 8px;
+                    }
+
+                    .mini-toggle-row {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 10px;
+                    }
+
+                    .mini-switch {
+                        width: 32px;
+                        height: 18px;
+                        border-radius: 999px;
+                        background: #e4e4e7;
+                        padding: 2px;
+                        display: inline-flex;
+                        align-items: center;
+
+                        &.active {
+                            background: #18181b;
+                            justify-content: flex-end;
+                        }
+
+                        .mini-switch-thumb {
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 50%;
+                            background: #ffffff;
+                        }
+                    }
+
+                    .mini-check-list,
+                    .mini-color-list {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 7px;
+                    }
+
+                    .mini-check-row {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+
+                        .mini-box {
+                            width: 15px;
+                            height: 15px;
+                            border-radius: 4px;
+                            border: 1.5px solid #d4d4d8;
+                            background: #ffffff;
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            font-size: 10px;
+                            color: #ffffff;
+
+                            &.checked {
+                                background: #18181b;
+                                border-color: #18181b;
+                            }
+                        }
+                    }
+
+                    .mini-color-row {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        padding-left: 2px;
+
+                        .mini-dot {
+                            width: 18px;
+                            height: 18px;
+                            border-radius: 50%;
+                            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+                        }
+
+                        &.active {
+                            color: #18181b;
+                            font-weight: 500;
+
+                            .mini-dot {
+                                box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #18181b;
+                            }
+                        }
+                    }
+
+                    .mini-number-inputs {
+                        display: flex;
+                        gap: 8px;
+                        margin-bottom: 10px;
+
+                        span {
+                            flex: 1;
+                            padding: 5px 10px;
+                            border-radius: 8px;
+                            border: 1px solid #d4d4d8;
+                            background: #ffffff;
+                            color: #71717a;
+                            font-size: 12px;
+                        }
+                    }
+
+                    .mini-slider {
+                        position: relative;
+                        height: 4px;
+                        border-radius: 999px;
+                        background: #e4e4e7;
+                        margin: 6px 0 2px;
+
+                        .mini-slider-fill {
+                            position: absolute;
+                            left: 18%;
+                            right: 22%;
+                            top: 0;
+                            bottom: 0;
+                            border-radius: 999px;
+                            background: #18181b;
+                        }
+
+                        .mini-thumb {
+                            position: absolute;
+                            top: 50%;
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 50%;
+                            background: #ffffff;
+                            border: 2px solid #18181b;
+                            transform: translate(-50%, -50%);
+
+                            &.left {
+                                left: 18%;
+                            }
+
+                            &.right {
+                                left: 78%;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         .modal-actions {

@@ -1,147 +1,410 @@
-/* --- VARIABLES --- */
-$bg-card: #ffffff;
-$text-main: #1d1d1f;
-$text-sec: #86868b;
-$accent: #0071e3;
-$success: #34c759;
-$border: #d2d2d7;
-$radius: 20px;
+/* --- TOKENS --- */
+$surface-section: #F5F5F7;
+$ink-primary: #18181B;
+$ink-option: #27272A;
+$ink-muted: #71717A;
+$border-control: #D4D4D8;
+$switch-off: #E4E4E7;
 
 /* --- SIDEBAR STYLES --- */
 .sidebar {
-    // 1. Делаем блок липким
     position: sticky;
-    top: 100px; // Отступ от верха хедера
-    
-    // 2. Ограничиваем высоту (100% высоты экрана минус отступы)
-    // Это ключевое свойство для работы внутреннего скролла
-    height: calc(100vh - 120px); 
-    
-    // 3. Включаем Flexbox для управления внутренними частями
+    top: 100px;
+    max-height: calc(100vh - 120px);
     display: flex;
     flex-direction: column;
-    
-    background: transparent; // Цвет берется от родителя или белый по желанию
+    overflow: hidden;
+    background: transparent;
 
     .sidebar-header {
-        flex-shrink: 0; // Шапка фильтров зафиксирована сверху
+        flex-shrink: 0;
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        margin-bottom: 20px;
-        padding-right: 10px; // Запас под скроллбар
-        
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 14px;
+        padding: 0 2px;
+
+        .sidebar-title-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
         .sidebar-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: $text-main;
+            font-size: 16px;
+            font-weight: 600;
+            color: $ink-primary;
+            line-height: 1.25;
+        }
+
+        .sidebar-count-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: $ink-primary;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sidebar-header-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .btn-reset-text {
+            background: transparent;
+            border: none;
+            padding: 4px 2px;
+            font-size: 13px;
+            font-weight: 500;
+            color: $ink-muted;
+            cursor: pointer;
+            transition: color 0.15s ease;
+
+            &:hover {
+                color: $ink-primary;
+            }
         }
 
         .filters-list_close {
-            display: none; // Видно только на мобилках
-            cursor: pointer;
-            color: $text-sec;
-        }
-    }
-
-    /* --- КОНТЕЙНЕР ДЛЯ СКРОЛЛА --- */
-    // Мы не скроллим весь sidebar, а скроллим только контент ниже заголовка
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-right: 8px; // Чтобы скроллбар не наезжал на чекбоксы
-
-    /* Стилизация скроллбара в стиле Apple (тонкий и аккуратный) */
-    &::-webkit-scrollbar {
-        width: 4px;
-    }
-    &::-webkit-scrollbar-track {
-        background: transparent;
-    }
-    &::-webkit-scrollbar-thumb {
-        background: #d2d2d7; 
-        border-radius: 10px;
-        &:hover {
-            background: #86868b;
-        }
-    }
-
-    /* Стили для групп фильтров */
-    .filter-group {
-        margin-bottom: 25px;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        padding-bottom: 20px;
-
-        &:last-of-type {
-            border-bottom: none;
-        }
-    }
-
-    .filter-title {
-        font-size: 0.95rem;
-        font-weight: 600;
-        margin-bottom: 12px;
-        color: $text-main;
-        text-transform: capitalize;
-    }
-
-    /* Кастомный чекбокс */
-    .checkbox-label {
-        display: flex;
-        align-items: center;
-        margin-bottom: 10px;
-        cursor: pointer;
-        font-size: 0.9rem;
-        color: $text-main;
-        transition: color 0.2s ease;
-        text-transform: capitalize;
-
-        &:hover { color: $accent; }
-
-        input { display: none; }
-
-        .custom-check {
-            width: 18px;
-            height: 18px;
-            border: 1px solid $border;
-            border-radius: 5px;
-            margin-right: 10px;
-            display: flex;
+            display: none;
             align-items: center;
             justify-content: center;
-            background: #fff;
-            flex-shrink: 0; // Чтобы чекбокс не сплющивался при длинном тексте
-            transition: all 0.2s ease;
-        }
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 50%;
+            background: $surface-section;
+            color: $ink-primary;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
 
-        input:checked + .custom-check {
-            background-color: $accent;
-            border-color: $accent;
-            
-            &::after {
-                content: '✓';
-                color: white;
-                font-size: 10px;
-                font-weight: bold;
+            &:hover {
+                background: $switch-off;
             }
         }
     }
 
-    /* Инпуты для чисел */
+    /* --- SCROLLABLE BODY --- */
+    .sidebar-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding-right: 4px;
+        padding-bottom: 4px;
+
+        &::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        &::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background: $border-control;
+            border-radius: 999px;
+
+            &:hover {
+                background: $ink-muted;
+            }
+        }
+    }
+
+    /* --- SOFT SECTION CARDS --- */
+    .filter-section {
+        background: $surface-section;
+        border-radius: 16px;
+        padding: 14px 16px;
+    }
+
+    .filter-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: $ink-primary;
+        margin-bottom: 12px;
+        line-height: 1.3;
+    }
+
+    /* Visually hidden accessible input */
+    .sr-only-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    /* --- CHECKBOXES (select) --- */
+    .checkbox-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .checkbox-label {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        font-size: 13.5px;
+        font-weight: 400;
+        color: $ink-option;
+        line-height: 1.35;
+        user-select: none;
+        transition: color 0.15s ease;
+
+        &:hover {
+            color: $ink-primary;
+
+            .custom-check {
+                border-color: $ink-primary;
+            }
+        }
+
+        .custom-check {
+            width: 16px;
+            height: 16px;
+            border-radius: 5px;
+            border: 1.5px solid $border-control;
+            background: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+            transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+
+            svg {
+                width: 11px;
+                height: 9px;
+                opacity: 0;
+                transform: scale(0.75);
+                transition: opacity 0.14s ease, transform 0.14s ease;
+            }
+        }
+
+        .option-text {
+            min-width: 0;
+            word-break: break-word;
+        }
+
+        input:checked + .custom-check {
+            background: $ink-primary;
+            border-color: $ink-primary;
+
+            svg {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        input:focus-visible + .custom-check {
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px $ink-primary;
+        }
+    }
+
+    /* --- TOGGLE SWITCHES (consecutive check group) --- */
+    .toggle-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .toggle-row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        cursor: pointer;
+        font-size: 13.5px;
+        font-weight: 400;
+        color: $ink-option;
+        line-height: 1.35;
+        user-select: none;
+        transition: color 0.15s ease;
+
+        &:hover {
+            color: $ink-primary;
+        }
+
+        .toggle-label {
+            min-width: 0;
+            word-break: break-word;
+        }
+
+        .toggle-switch {
+            width: 34px;
+            height: 20px;
+            border-radius: 999px;
+            background: $switch-off;
+            padding: 2px;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            transition: background-color 0.2s ease, box-shadow 0.16s ease;
+
+            .toggle-thumb {
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #ffffff;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+                transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+        }
+
+        input:checked ~ .toggle-switch {
+            background: $ink-primary;
+
+            .toggle-thumb {
+                transform: translateX(14px);
+            }
+        }
+
+        input:focus-visible ~ .toggle-switch {
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px $ink-primary;
+        }
+    }
+
+    /* --- COLOR SWATCHES (vertical list with 22x22 circles) --- */
+    .color-swatch-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .color-swatch-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 4px 2px 4px 4px;
+        border: none;
+        background: transparent;
+        color: $ink-option;
+        font-size: 13.5px;
+        font-weight: 400;
+        text-align: left;
+        cursor: pointer;
+        border-radius: 10px;
+        transition: color 0.15s ease;
+
+        &:hover {
+            color: $ink-primary;
+
+            .swatch-dot {
+                transform: scale(1.06);
+            }
+        }
+
+        &:focus-visible {
+            outline: 2px solid $ink-primary;
+            outline-offset: 2px;
+        }
+
+        .swatch-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+            transition: box-shadow 0.16s ease, transform 0.16s ease;
+
+            &.bordered {
+                box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+            }
+
+            &.unknown {
+                background: repeating-linear-gradient(45deg, #d4d4d8, #d4d4d8 2px, #f4f4f5 2px, #f4f4f5 4px);
+                box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+            }
+        }
+
+        .swatch-label {
+            line-height: 1.3;
+            min-width: 0;
+            word-break: break-word;
+        }
+
+        &.active {
+            .swatch-dot {
+                box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+                    0 0 0 2px #ffffff,
+                    0 0 0 3.5px $ink-primary;
+            }
+
+            .swatch-label {
+                color: $ink-primary;
+                font-weight: 500;
+            }
+        }
+    }
+
+    /* --- COLLAPSE / EXPAND BUTTON --- */
+    .btn-show-more {
+        margin-top: 10px;
+        padding: 2px 0;
+        border: none;
+        background: transparent;
+        color: $ink-muted;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 0.15s ease;
+
+        &:hover {
+            color: $ink-primary;
+        }
+    }
+
+    /* --- NUMERIC RANGE --- */
     .number-range-modern {
         display: flex;
         gap: 8px;
-        
+
         input {
             width: 100%;
-            padding: 8px 12px;
+            min-width: 0;
+            padding: 8px 11px;
             border-radius: 10px;
-            border: 1px solid $border;
-            font-size: 0.85rem;
+            border: 1px solid $border-control;
+            background: #ffffff;
+            color: $ink-primary;
+            font-size: 13.5px;
+            font-variant-numeric: tabular-nums;
             outline: none;
-            
-            &:focus { border-color: $accent; }
-            
-            /* Убираем стрелочки в input type number */
+            transition: border-color 0.16s ease;
+
+            &::placeholder {
+                color: $ink-muted;
+            }
+
+            &:focus {
+                border-color: $ink-primary;
+            }
+
             &::-webkit-outer-spin-button,
             &::-webkit-inner-spin-button {
                 -webkit-appearance: none;
@@ -150,50 +413,188 @@ $radius: 20px;
         }
     }
 
-    .btn-reset {
-        margin-top: 10px;
-        margin-bottom: 20px;
-        flex-shrink: 0; // Кнопка не должна сжиматься
-        width: 100%;
-        padding: 12px;
-        background: transparent;
-        color: $text-sec;
-        border: 1px solid $border;
-        border-radius: 12px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s ease;
+    .range-slider-wrapper {
+        position: relative;
+        height: 26px;
+        margin-top: 12px;
+        display: flex;
+        align-items: center;
+    }
 
-        &:hover {
-            background: #f5f5f7;
-            color: $text-main;
-            border-color: $text-main;
+    .range-slider-track {
+        position: relative;
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: $switch-off;
+    }
+
+    .range-slider-fill {
+        position: absolute;
+        top: 0;
+        height: 100%;
+        border-radius: 999px;
+        background: $ink-primary;
+    }
+
+    .range-thumb {
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 100%;
+        margin: 0;
+        background: transparent;
+        pointer-events: none;
+        -webkit-appearance: none;
+        appearance: none;
+        outline: none;
+        z-index: 2;
+
+        &.on-top {
+            z-index: 4;
         }
+
+        &-max {
+            z-index: 3;
+        }
+
+        &::-webkit-slider-runnable-track {
+            height: 4px;
+            background: transparent;
+        }
+
+        &::-moz-range-track {
+            height: 4px;
+            background: transparent;
+        }
+
+        &::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            pointer-events: all;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid $ink-primary;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+            cursor: grab;
+            margin-top: -7px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+            &:hover {
+                transform: scale(1.1);
+                box-shadow: 0 2px 6px rgba(24, 24, 27, 0.28);
+            }
+
+            &:active {
+                cursor: grabbing;
+                transform: scale(1.15);
+            }
+        }
+
+        &::-moz-range-thumb {
+            pointer-events: all;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid $ink-primary;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+            cursor: grab;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+            &:hover {
+                transform: scale(1.1);
+                box-shadow: 0 2px 6px rgba(24, 24, 27, 0.28);
+            }
+
+            &:active {
+                cursor: grabbing;
+                transform: scale(1.15);
+            }
+        }
+    }
+
+    .sidebar-mobile-footer {
+        display: none;
     }
 }
 
-/* --- MOBILE ADAPTATION --- */
+/* --- MOBILE DRAWER (< 900px) --- */
 @media (max-width: 900px) {
     .sidebar {
         position: fixed;
         top: 0;
-        left: -100%; // Скрыт за экраном
-        width: 300px;
-        height: 100vh; // На мобилке на весь экран
-        max-height: 100vh;
-        background: #fff;
+        left: 0;
+        width: min(320px, 88vw);
+        height: 100vh;
+        height: 100dvh;
+        max-height: none;
+        background: #ffffff;
         z-index: 1001;
-        padding: 24px;
-        transition: left 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        overflow-y: auto; // Скролл для мобильного меню
+        padding: 18px 16px 0;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.3s;
 
         &.open {
-            left: 0;
+            transform: translateX(0);
+            visibility: visible;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.16);
         }
 
-        .sidebar-header .filters-list_close {
-            display: block;
+        .sidebar-header {
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+
+            .filters-list_close {
+                display: inline-flex;
+            }
         }
+
+        .sidebar-body {
+            padding-bottom: 16px;
+        }
+
+        .sidebar-mobile-footer {
+            display: block;
+            flex-shrink: 0;
+            padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+            background: #ffffff;
+            border-top: 1px solid rgba(24, 24, 27, 0.08);
+
+            .btn-apply-mobile {
+                width: 100%;
+                padding: 13px 16px;
+                border: none;
+                border-radius: 12px;
+                background: $ink-primary;
+                color: #ffffff;
+                font-size: 14px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: opacity 0.15s ease;
+
+                &:hover {
+                    opacity: 0.92;
+                }
+            }
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar,
+    .sidebar .custom-check,
+    .sidebar .custom-check svg,
+    .sidebar .toggle-switch,
+    .sidebar .toggle-switch .toggle-thumb,
+    .sidebar .color-swatch-row .swatch-dot,
+    .sidebar .range-thumb::-webkit-slider-thumb,
+    .sidebar .range-thumb::-moz-range-thumb {
+        transition: none !important;
     }
 }

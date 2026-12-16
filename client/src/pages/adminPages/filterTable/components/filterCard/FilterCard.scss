@@ -21,12 +21,81 @@
         border-color: $admin-success;
     }
 
+    &.compact-row {
+        height: auto;
+        padding: 15px 18px;
+    }
+
+    &.is-dragging {
+        opacity: 0.65;
+        box-shadow: $admin-shadow-lg;
+        border-color: $admin-primary;
+        z-index: 10;
+    }
+
     .filter-header {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
         gap: 10px;
         margin-bottom: 14px;
+    }
+
+    .filter-title-block {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .drag-handle-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: $admin-radius-sm;
+        border: 1px solid transparent;
+        background: transparent;
+        color: $admin-text-muted;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: grab;
+        flex-shrink: 0;
+        padding: 0;
+        margin-top: -1px;
+        transition: $admin-transition-colors;
+
+        &:hover:not(.disabled) {
+            color: $admin-text-main;
+            background: $admin-bg-input;
+            border-color: $admin-border;
+        }
+
+        &:active:not(.disabled) {
+            cursor: grabbing;
+        }
+
+        &.disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+    }
+
+    .filter-name-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .filter-order-badge {
+        font-size: 11px;
+        font-weight: 600;
+        color: $admin-text-muted;
+        background: $admin-bg-input;
+        border: 1px solid $admin-border;
+        border-radius: 6px;
+        padding: 1px 6px;
+        @include tabular-nums;
     }
 
     .filter-name {
@@ -41,7 +110,7 @@
     .filter-addition {
         color: $admin-text-muted;
         font-size: 12.5px;
-        margin-top: 2px;
+        margin-top: 3px;
     }
 
     .filter-type {
@@ -54,6 +123,98 @@
         font-size: 12px;
         font-weight: 500;
         flex-shrink: 0;
+    }
+
+    .health-badges-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+
+    .health-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1.3;
+
+        &.warning {
+            background: #fff7ed;
+            color: #c2410c;
+            border: 1px solid #fed7aa;
+        }
+
+        &.info {
+            background: #f4f4f5;
+            color: #52525b;
+            border: 1px solid #e4e4e7;
+        }
+
+        &.merged {
+            background: rgba(24, 24, 27, 0.05);
+            color: #3f3f46;
+            border: 1px solid rgba(24, 24, 27, 0.12);
+        }
+    }
+
+    .btn-sync-values {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 24px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(0, 113, 227, 0.25);
+        background: rgba(0, 113, 227, 0.08);
+        color: $admin-primary;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: $admin-transition-interactive;
+
+        &:hover {
+            background: rgba(0, 113, 227, 0.14);
+            border-color: $admin-primary;
+        }
+    }
+
+    .non-tag-summary {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        border-radius: $admin-radius-md;
+        background: $admin-bg;
+        border: 1px dashed $admin-border;
+
+        .summary-pill {
+            font-size: 13px;
+            font-weight: 500;
+            color: $admin-text-main;
+        }
+
+        .summary-stat {
+            font-size: 12.5px;
+            color: $admin-text-secondary;
+            @include tabular-nums;
+
+            strong {
+                color: $admin-text-main;
+                font-weight: 600;
+            }
+        }
+
+        .summary-range {
+            color: $admin-text-muted;
+        }
     }
 
     .values-list {
@@ -71,7 +232,7 @@
         box-sizing: border-box;
         background: $admin-bg-input;
         border: 1px solid $admin-border;
-        padding: 0 8px 0 11px;
+        padding: 0 7px 0 10px;
         border-radius: 999px;
         display: inline-flex;
         align-items: center;
@@ -87,6 +248,73 @@
             border-color: $admin-border-hover;
         }
 
+        &.editing {
+            padding: 0 4px 0 8px;
+            border-color: $admin-primary;
+            background: #ffffff;
+        }
+
+        .color-dot-picker {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+
+            &:hover .color-dot {
+                transform: scale(1.15);
+            }
+        }
+
+        .color-picker-native {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+            border: none;
+            padding: 0;
+        }
+
+        .color-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            transition: transform 0.14s ease;
+
+            &.bordered {
+                box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+            }
+
+            &.unknown {
+                background: repeating-linear-gradient(45deg, #d1d1d6, #d1d1d6 2px, #f2f2f7 2px, #f2f2f7 4px);
+                box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+            }
+        }
+
+        .tag-count {
+            font-size: 11px;
+            color: $admin-text-muted;
+            background: rgba(0, 0, 0, 0.05);
+            padding: 1px 5px;
+            border-radius: 999px;
+            @include tabular-nums;
+        }
+
+        .tag-edit-input {
+            width: 110px;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: $admin-text-main;
+            font-size: var(--admin-fs-small, 13px);
+        }
+
+        .tag-confirm-btn,
+        .rename-tag-btn,
         .remove {
             color: $admin-text-muted;
             background: transparent;
@@ -98,9 +326,30 @@
             justify-content: center;
             width: 18px;
             height: 18px;
-            font-size: 13px;
+            font-size: 12px;
             border-radius: 50%;
             transition: $admin-transition-colors;
+        }
+
+        .rename-tag-btn {
+            font-size: 11px;
+
+            &:hover {
+                color: $admin-primary;
+                background: rgba(0, 113, 227, 0.1);
+            }
+        }
+
+        .tag-confirm-btn {
+            color: $admin-success;
+
+            &:hover {
+                background: $admin-success-bg;
+            }
+        }
+
+        .remove {
+            font-size: 13px;
 
             &:hover {
                 color: $admin-danger;
@@ -117,7 +366,7 @@
         padding: 0 12px;
         border-radius: 999px;
         outline: none;
-        width: 145px;
+        width: 195px;
         transition: width 0.18s #{$admin-ease}, border-color 0.16s #{$admin-ease}, background-color 0.16s #{$admin-ease};
         color: $admin-text-main;
         font-size: var(--admin-fs-small, 13px);
@@ -131,7 +380,7 @@
         &:focus {
             border-color: $admin-primary;
             border-style: solid;
-            width: 175px;
+            width: 225px;
             background: #ffffff;
             box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.14);
         }
@@ -148,15 +397,28 @@
         align-items: center;
         gap: 8px;
 
+        .unsaved-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
         .unsaved-badge {
             color: $admin-success;
             font-size: 12.5px;
             font-weight: 600;
         }
 
+        .unsaved-warning {
+            color: $admin-danger;
+            font-size: 11.5px;
+            font-weight: 500;
+        }
+
         .action-btns {
             display: flex;
             gap: 6px;
+            flex-shrink: 0;
 
             button {
                 height: 28px;
@@ -203,11 +465,26 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 8px;
     }
 
     .info-text {
         color: $admin-text-muted;
         font-size: 12.5px;
         @include tabular-nums;
+    }
+
+    .action-buttons-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+
+        .btn-action.sort {
+            width: auto;
+            padding: 0 9px;
+            gap: 3px;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
     }
 }

@@ -1,0 +1,287 @@
+@import '../../../shared/styles/adminTheme';
+
+.bulk-badge-overlay {
+    z-index: 2100;
+}
+
+.modal-content-bulk-badge {
+    background: #ffffff;
+    border-radius: $admin-radius-xl;
+    width: 90%;
+    max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid $admin-border;
+    box-shadow: $admin-shadow-lg;
+    overflow: hidden;
+    animation: bulkBadgeScaleIn 0.2s #{$admin-ease};
+
+    .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 24px;
+        background: #fafafa;
+        border-bottom: 1px solid $admin-border;
+
+        .header-icon-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+
+            .header-icon {
+                font-size: 20px;
+                color: $admin-primary;
+                background: $admin-info-bg;
+                padding: 8px;
+                border-radius: 10px;
+                box-sizing: content-box;
+            }
+
+            h2 {
+                margin: 0;
+                font-size: 17px;
+                font-weight: 600;
+                color: $admin-text-main;
+            }
+
+            .modal-subtitle {
+                margin: 2px 0 0;
+                font-size: 13px;
+                color: $admin-text-secondary;
+                @include tabular-nums;
+
+                strong {
+                    color: $admin-primary;
+                }
+            }
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: $admin-text-muted;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: $admin-radius-sm;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: $admin-transition-colors;
+
+            &:hover {
+                color: $admin-text-main;
+                background: rgba(0, 0, 0, 0.05);
+            }
+        }
+    }
+
+    .modal-body {
+        padding: 20px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+
+            .field-label {
+                font-size: 13.5px;
+                font-weight: 500;
+                color: $admin-text-secondary;
+            }
+
+            .field-header-row {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 10px;
+            }
+
+            .btn-link-manage {
+                background: none;
+                border: none;
+                padding: 0;
+                font-size: 12.5px;
+                font-weight: 500;
+                color: $admin-primary;
+                cursor: pointer;
+                white-space: nowrap;
+
+                &:hover {
+                    text-decoration: underline;
+                }
+            }
+        }
+
+        .mode-tabs {
+            @include apple-segmented-control;
+            display: flex;
+
+            .mode-tab {
+                flex: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                @include apple-segmented-item;
+            }
+        }
+
+        .bulk-badges-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .bulk-badge-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 7px;
+            border: 1px solid $admin-border;
+            background: $admin-bg-input;
+            color: $admin-text-main;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover:not(.selected) {
+                background: #ececf0;
+                border-color: $admin-border-hover;
+            }
+
+            .chip-dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }
+
+            .chip-count {
+                font-size: 12px;
+                opacity: 0.78;
+                @include tabular-nums;
+            }
+
+            .chip-check {
+                font-size: 14px;
+            }
+        }
+
+        .bulk-badge-empty {
+            padding: 18px;
+            border: 1px dashed $admin-border;
+            border-radius: $admin-radius-md;
+            text-align: center;
+            color: $admin-text-muted;
+            font-size: 13.5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+
+            p {
+                margin: 0;
+            }
+
+            .btn-open-manager {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                height: 34px;
+                padding: 0 14px;
+                border-radius: $admin-radius-md;
+                border: none;
+                background: $admin-primary;
+                color: #ffffff;
+                font-size: 13px;
+                font-weight: 500;
+                cursor: pointer;
+                @include tactile-press;
+            }
+        }
+    }
+
+    .modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 14px 24px 18px;
+        border-top: 1px solid $admin-border;
+        background: #fafafa;
+
+        .btn-cancel {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: $admin-radius-md;
+            border: 1px solid $admin-border;
+            background: #ffffff;
+            color: $admin-text-secondary;
+            font-size: 13.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover {
+                background: #f5f5f7;
+                color: $admin-text-main;
+            }
+        }
+
+        .btn-apply {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 16px;
+            border-radius: $admin-radius-md;
+            border: none;
+            background: $admin-primary;
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover:not(:disabled) {
+                background: $admin-primary-hover;
+            }
+
+            &.is-danger:not(:disabled) {
+                background: $admin-danger;
+            }
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+        }
+    }
+}
+
+@keyframes bulkBadgeScaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.97) translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-content-bulk-badge {
+        animation: none;
+    }
+}

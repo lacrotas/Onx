@@ -1,0 +1,469 @@
+@import '../../../shared/styles/adminTheme';
+
+.badge-manager-overlay {
+    z-index: 2200;
+}
+
+.modal-content-badge-manager {
+    background: #ffffff;
+    border-radius: $admin-radius-xl;
+    width: 100%;
+    max-width: 620px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid $admin-border;
+    box-shadow: $admin-shadow-lg;
+    overflow: hidden;
+    animation: badgeModalScaleIn 0.2s #{$admin-ease};
+
+    .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 24px;
+        background: #fafafa;
+        border-bottom: 1px solid $admin-border;
+        flex-shrink: 0;
+
+        .header-icon-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+
+            .header-icon {
+                font-size: 20px;
+                color: $admin-primary;
+                background: $admin-info-bg;
+                padding: 8px;
+                border-radius: 10px;
+                box-sizing: content-box;
+            }
+
+            h2 {
+                margin: 0;
+                font-size: 17px;
+                font-weight: 600;
+                color: $admin-text-main;
+            }
+
+            .modal-subtitle {
+                margin: 2px 0 0;
+                font-size: 13px;
+                color: $admin-text-secondary;
+            }
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: $admin-text-muted;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: $admin-radius-sm;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: $admin-transition-colors;
+
+            &:hover {
+                color: $admin-text-main;
+                background: rgba(0, 0, 0, 0.05);
+            }
+        }
+    }
+
+    .modal-body {
+        padding: 20px 24px 24px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .badge-form-card {
+        background: $admin-bg;
+        border: 1px solid $admin-border;
+        border-radius: $admin-radius-lg;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .badge-form-top {
+        display: flex;
+        align-items: flex-end;
+        gap: 14px;
+        flex-wrap: wrap;
+
+        .badge-name-field {
+            flex: 1 1 240px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+
+            label {
+                font-size: 13px;
+                font-weight: 500;
+                color: $admin-text-secondary;
+            }
+
+            .badge-text-input {
+                width: 100%;
+                height: 38px;
+                padding: 0 12px;
+                border: 1px solid $admin-border;
+                border-radius: $admin-radius-md;
+                background: #ffffff;
+                color: $admin-text-main;
+                font-size: 14px;
+                outline: none;
+                transition: $admin-transition-colors, box-shadow 0.16s #{$admin-ease};
+
+                &:focus {
+                    border-color: $admin-border-focus;
+                    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
+                }
+            }
+        }
+
+        .badge-preview-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 5px;
+            padding: 8px 12px;
+            border-radius: $admin-radius-md;
+            border: 1px dashed $admin-border-hover;
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            min-width: 136px;
+            max-width: 210px;
+
+            .preview-caption {
+                font-size: 11px;
+                color: $admin-text-muted;
+            }
+
+            .badge-preview-pill {
+                display: inline-flex;
+                align-items: center;
+                max-width: 100%;
+                padding: 4px 10px;
+                border-radius: 6px;
+                color: #ffffff;
+                font-size: 11.5px;
+                font-weight: 600;
+                line-height: 1.25;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+            }
+        }
+    }
+
+    .badge-suggestions-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+
+        .suggestions-label {
+            font-size: 12.5px;
+            color: $admin-text-muted;
+            margin-right: 2px;
+        }
+
+        .suggestion-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            height: 26px;
+            padding: 0 10px;
+            border-radius: 999px;
+            border: 1px solid $admin-border;
+            background: #ffffff;
+            color: $admin-text-secondary;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover {
+                border-color: $admin-primary;
+                color: $admin-primary;
+                background: rgba($admin-primary, 0.06);
+            }
+        }
+    }
+
+    .badge-color-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+
+        .color-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: $admin-text-secondary;
+        }
+
+        .color-swatches {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .color-swatch-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.14s #{$admin-ease}, box-shadow 0.14s #{$admin-ease};
+
+            &:hover {
+                transform: scale(1.08);
+            }
+
+            &.active {
+                box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px $admin-primary;
+            }
+        }
+
+        .custom-color-pill {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 10px 0 6px;
+            border-radius: 999px;
+            border: 1px solid $admin-border;
+            background: #ffffff;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: $admin-text-secondary;
+            cursor: pointer;
+            transition: $admin-transition-colors;
+
+            input[type="color"] {
+                position: absolute;
+                opacity: 0;
+                width: 1px;
+                height: 1px;
+                pointer-events: none;
+            }
+
+            .custom-color-dot {
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                border: 1px solid rgba(0, 0, 0, 0.14);
+            }
+
+            &.active,
+            &:hover {
+                border-color: $admin-primary;
+                color: $admin-text-main;
+            }
+        }
+    }
+
+    .badge-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+
+        .btn-cancel-edit {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: $admin-radius-md;
+            border: 1px solid $admin-border;
+            background: #ffffff;
+            color: $admin-text-secondary;
+            font-size: 13.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover:not(:disabled) {
+                background: #f5f5f7;
+                color: $admin-text-main;
+            }
+        }
+
+        .btn-save-badge {
+            height: 36px;
+            padding: 0 16px;
+            border-radius: $admin-radius-md;
+            border: none;
+            background: $admin-primary;
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover:not(:disabled) {
+                background: $admin-primary-hover;
+            }
+
+            &:disabled {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
+        }
+    }
+
+    .badge-list-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+
+        .badge-list-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: $admin-text-main;
+
+            .order-hint {
+                font-size: 12px;
+                font-weight: 400;
+                color: $admin-text-muted;
+            }
+        }
+
+        .badge-empty-state {
+            padding: 20px;
+            text-align: center;
+            border-radius: $admin-radius-md;
+            border: 1px dashed $admin-border;
+            color: $admin-text-muted;
+            font-size: 13.5px;
+        }
+
+        .badge-items-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .badge-list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: $admin-radius-md;
+            border: 1px solid $admin-border;
+            background: #ffffff;
+            transition: $admin-transition-colors;
+
+            &.is-editing {
+                border-color: $admin-primary;
+                background: rgba($admin-primary, 0.04);
+            }
+
+            .badge-item-main {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                min-width: 0;
+
+                .badge-pill-sample {
+                    display: inline-flex;
+                    align-items: center;
+                    max-width: 240px;
+                    padding: 4px 10px;
+                    border-radius: 6px;
+                    color: #ffffff;
+                    font-size: 12px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                .badge-usage-count {
+                    font-size: 12.5px;
+                    color: $admin-text-muted;
+                    white-space: nowrap;
+                    @include tabular-nums;
+                }
+            }
+
+            .badge-item-actions {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                flex-shrink: 0;
+
+                .btn-icon {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: $admin-radius-sm;
+                    border: 1px solid transparent;
+                    background: $admin-bg-input;
+                    color: $admin-text-secondary;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    transition: $admin-transition-interactive;
+                    @include tactile-press;
+
+                    &:hover:not(:disabled) {
+                        background: #e8e8ed;
+                        color: $admin-text-main;
+                    }
+
+                    &.danger:hover:not(:disabled) {
+                        background: $admin-danger-bg;
+                        color: $admin-danger;
+                    }
+
+                    &:disabled {
+                        opacity: 0.35;
+                        cursor: not-allowed;
+                    }
+                }
+            }
+        }
+    }
+}
+
+@keyframes badgeModalScaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.97) translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-content-badge-manager {
+        animation: none;
+    }
+}

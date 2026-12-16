@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
-import { FiVideo } from 'react-icons/fi';
+import { FiVideo, FiPlus, FiCheck, FiX, FiTag } from 'react-icons/fi';
 import ProductImageManager from './ProductImageManager';
 import SeoFieldsSection from '../../../shared/components/SeoFieldsSection';
 import { ModalWindowControls } from '../../../shared/components/ModalWindowControls';
+import { resolveColorSwatch } from '../../../../../utils/colorSwatch';
+import { hexToBadgeRgba, normalizeBadgeIds } from '../../../../../utils/badges';
 import './ItemModal.scss';
 
 const ItemModal = ({
@@ -33,15 +35,43 @@ const ItemModal = ({
     handleVideoChange,
     filtersForCategory,
     handleSpecificationChange,
+    onQuickAddFilterValue,
     handleSubmitWithoutClose,
     seoAutoSync,
     existingAliases,
     urlPrefix,
     onSeoFieldChange,
     onGenerateSeoField,
-    onGenerateAllSeo
+    onGenerateAllSeo,
+    badges = [],
+    onToggleBadge,
+    onOpenBadgeManager
 }) => {
+    const [quickAddFilterId, setQuickAddFilterId] = useState(null);
+    const [quickAddValue, setQuickAddValue] = useState('');
+    const [quickAddSaving, setQuickAddSaving] = useState(false);
+
     if (!isModalOpen || isMinimized) return null;
+
+    const openQuickAdd = (filterId) => {
+        setQuickAddFilterId(filterId);
+        setQuickAddValue('');
+    };
+
+    const cancelQuickAdd = () => {
+        setQuickAddFilterId(null);
+        setQuickAddValue('');
+    };
+
+    const submitQuickAdd = async (filter) => {
+        if (!quickAddValue.trim() || !onQuickAddFilterValue || quickAddSaving) return;
+        setQuickAddSaving(true);
+        const ok = await onQuickAddFilterValue(filter, quickAddValue);
+        setQuickAddSaving(false);
+        if (ok) {
+            cancelQuickAdd();
+        }
+    };
 
     const handleFileDropGuard = (e) => {
         if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
@@ -166,6 +196,79 @@ const ItemModal = ({
                             </label>
                         </div>
 
+                        {(() => {
+                            const selectedBadgeIds = normalizeBadgeIds(formData.badgeIds);
+                            const tooManySelected = selectedBadgeIds.length > 3;
+
+                            return (
+                                <div className="form-group full-width badges-picker-section">
+                                    <div className="badges-picker-header">
+                                        <div className="badges-picker-title-row">
+                                            <label>Бейджи на карточке</label>
+                                            <span className={`badges-picker-hint ${tooManySelected ? 'is-warning' : ''}`}>
+                                                {tooManySelected
+                                                    ? `Выбрано ${selectedBadgeIds.length} — на карточке лучше до 3`
+                                                    : 'Рекомендуется до 3'}
+                                            </span>
+                                        </div>
+                                        {onOpenBadgeManager && (
+                                            <button
+                                                type="button"
+                                                className="btn-manage-badges-inline"
+                                                onClick={onOpenBadgeManager}
+                                            >
+                                                <FiTag />
+                                                <span>Настроить</span>
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {badges.length > 0 ? (
+                                        <div className="badges-picker-pills">
+                                            {badges.map((badge) => {
+                                                const isSelected = selectedBadgeIds.includes(Number(badge.id));
+                                                return (
+                                                    <button
+                                                        key={badge.id}
+                                                        type="button"
+                                                        className={`badge-toggle-pill ${isSelected ? 'selected' : ''}`}
+                                                        aria-pressed={isSelected}
+                                                        onClick={() => onToggleBadge?.(badge.id)}
+                                                        style={isSelected ? {
+                                                            backgroundColor: hexToBadgeRgba(badge.color),
+                                                            borderColor: 'transparent',
+                                                            color: '#ffffff'
+                                                        } : undefined}
+                                                    >
+                                                        <span
+                                                            className="badge-pill-dot"
+                                                            style={{ backgroundColor: isSelected ? '#ffffff' : badge.color }}
+                                                        />
+                                                        <span>{badge.name}</span>
+                                                        {isSelected && <FiCheck className="badge-pill-check" />}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <div className="badges-picker-empty">
+                                            <span>Пока нет созданных бейджей.</span>
+                                            {onOpenBadgeManager && (
+                                                <button
+                                                    type="button"
+                                                    className="btn-create-first-badge"
+                                                    onClick={onOpenBadgeManager}
+                                                >
+                                                    <FiPlus />
+                                                    <span>Создать первый бейдж</span>
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
+
                         <div className="form-group full-width">
                             <ProductImageManager
                                 images={formData.images}
@@ -219,18 +322,85 @@ const ItemModal = ({
                                                     </label>
                                                 )}
 
-                                                {filter.buttonType === 'select' && (
-                                                    <select
-                                                        value={currentVal}
-                                                        onChange={(e) => handleSpecificationChange(filter.name, e.target.value)}
-                                                        className="form-select"
-                                                    >
-                                                        <option value="">Не выбрано</option>
-                                                        {Array.isArray(filter.attributeValues) && filter.attributeValues.map((val, i) => (
-                                                            <option key={i} value={val}>{val}</option>
-                                                        ))}
-                                                    </select>
-                                                )}
+                                                {(filter.buttonType === 'select' || filter.buttonType === 'color') && (() => {
+                                                    const valuesList = Array.isArray(filter.attributeValues) ? filter.attributeValues : [];
+                                                    const hasLegacyVal = currentVal && !valuesList.includes(currentVal);
+                                                    const activeSwatch = filter.buttonType === 'color' && currentVal
+                                                        ? resolveColorSwatch(currentVal, filter.colorMap)
+                                                        : null;
+                                                    const isQuickAdding = quickAddFilterId === filter.id;
+
+                                                    return (
+                                                        <div className="spec-select-group">
+                                                            <div className="spec-select-row">
+                                                                {filter.buttonType === 'color' && currentVal && (
+                                                                    <span
+                                                                        className={`spec-color-preview ${activeSwatch?.needsBorder ? 'bordered' : ''} ${!activeSwatch ? 'unknown' : ''}`}
+                                                                        style={activeSwatch ? { background: activeSwatch.background } : undefined}
+                                                                        title={currentVal}
+                                                                    />
+                                                                )}
+                                                                <select
+                                                                    value={currentVal}
+                                                                    onChange={(e) => handleSpecificationChange(filter.name, e.target.value)}
+                                                                    className="form-select"
+                                                                >
+                                                                    <option value="">Не выбрано</option>
+                                                                    {hasLegacyVal && (
+                                                                        <option value={currentVal}>{currentVal}</option>
+                                                                    )}
+                                                                    {valuesList.map((val, i) => (
+                                                                        <option key={i} value={val}>{val}</option>
+                                                                    ))}
+                                                                </select>
+                                                                {onQuickAddFilterValue && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`spec-quick-add-toggle ${isQuickAdding ? 'active' : ''}`}
+                                                                        onClick={() => (isQuickAdding ? cancelQuickAdd() : openQuickAdd(filter.id))}
+                                                                        title="Добавить новое значение в фильтр"
+                                                                        aria-label={`Добавить новое значение для «${filter.name}»`}
+                                                                    >
+                                                                        {isQuickAdding ? <FiX /> : <FiPlus />}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+
+                                                            {isQuickAdding && (
+                                                                <div className="spec-quick-add-box">
+                                                                    <input
+                                                                        type="text"
+                                                                        value={quickAddValue}
+                                                                        onChange={(e) => setQuickAddValue(e.target.value)}
+                                                                        onKeyDown={(e) => {
+                                                                            if (e.key === 'Enter') {
+                                                                                e.preventDefault();
+                                                                                submitQuickAdd(filter);
+                                                                            } else if (e.key === 'Escape') {
+                                                                                e.preventDefault();
+                                                                                cancelQuickAdd();
+                                                                            }
+                                                                        }}
+                                                                        placeholder="Новое значение..."
+                                                                        className="form-input spec-quick-add-input"
+                                                                        autoFocus
+                                                                        disabled={quickAddSaving}
+                                                                    />
+                                                                    <button
+                                                                        type="button"
+                                                                        className="spec-quick-add-submit"
+                                                                        onClick={() => submitQuickAdd(filter)}
+                                                                        disabled={quickAddSaving || !quickAddValue.trim()}
+                                                                        title="Сохранить значение"
+                                                                        aria-label="Сохранить новое значение"
+                                                                    >
+                                                                        <FiCheck />
+                                                                    </button>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })()}
 
                                                 {filter.buttonType === 'number' && (
                                                     <div className="spec-number-wrapper">
@@ -244,7 +414,7 @@ const ItemModal = ({
                                                     </div>
                                                 )}
 
-                                                {filter.buttonType !== 'check' && filter.buttonType !== 'select' && filter.buttonType !== 'number' && (
+                                                {filter.buttonType !== 'check' && filter.buttonType !== 'select' && filter.buttonType !== 'color' && filter.buttonType !== 'number' && (
                                                     <input
                                                         type="text"
                                                         value={currentVal}

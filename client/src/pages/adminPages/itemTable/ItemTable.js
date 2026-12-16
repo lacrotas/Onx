@@ -10,10 +10,12 @@ import {
     FiCheck,
     FiSlash,
     FiEye,
-    FiEyeOff
+    FiEyeOff,
+    FiTag
 } from 'react-icons/fi';
 import { fetchAllMainCategory, fetchAllKategory } from '../../../http/KategoryApi';
-import { fetchAllItem, postItem, deleteItemById, updateItemById } from '../../../http/itemApi';
+import { fetchAllItem, postItem, deleteItemById, updateItemById, bulkUpdateItems } from '../../../http/itemApi';
+import { fetchAllBadges } from '../../../http/badgeApi';
 import { fetchAllFiltersByCategoryId, updateFilter } from '../../../http/filterApi';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
 import { AdminTable } from '../shared/components/AdminTable';
@@ -22,10 +24,13 @@ import ItemModal from './components/itemModal/ItemModal';
 import ItemExportModal from './components/itemExportModal/ItemExportModal';
 import ItemImportModal from './components/itemImportModal/ItemImportModal';
 import ItemBulkPriceModal from './components/itemBulkPriceModal/ItemBulkPriceModal';
+import ItemBulkBadgeModal from './components/itemBulkBadgeModal/ItemBulkBadgeModal';
+import BadgeManagerModal from './components/badgeManagerModal/BadgeManagerModal';
 import ItemQuickAddModal from './components/itemQuickAddModal/ItemQuickAddModal';
 import Loader from '../../../components/loader/Loader';
 import { generateUniqueAlias, generateProductSeo } from '../shared/utils/seoGenerator';
 import { toSortNumber, compareByName, compareItemsAdminDefault, compareItemsDefault } from '../../../utils/defaultSort';
+import { normalizeBadgeIds, createBadgeMap, sortBadgesList } from '../../../utils/badges';
 import { useMinimizableModal } from '../shared/context/AdminMinimizedModalsContext';
 import { useAdminFeedback } from '../shared/context/AdminFeedbackContext';
 import { useAdminShell } from '../shared/context/AdminShellContext';
@@ -50,6 +55,7 @@ const serializeFormSnapshot = (data) => JSON.stringify({
     isExist: Boolean(data.isExist),
     isShowed: Boolean(data.isShowed),
     sortOrder: String(data.sortOrder ?? 0),
+    badgeIds: normalizeBadgeIds(data.badgeIds),
     specifications: data.specifications || {},
     images: (data.images || []).map((img) => (img?.file ? img.id : img?.url))
 });
@@ -62,8 +68,10 @@ const ItemTable = () => {
     const [filteredItems, setFilteredItems] = useState([]);
     const [mainCategories, setMainCategories] = useState([]);
     const [allCategories, setAllCategories] = useState([]);
+    const [badges, setBadges] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedFilterCategory, setSelectedFilterCategory] = useState('');
+    const [selectedFilterBadge, setSelectedFilterBadge] = useState(''); // '' | 'any' | 'none' | '<id>'
     const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'outOfStock' | 'hidden'
 
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'ascending' });
@@ -77,6 +85,8 @@ const ItemTable = () => {
     const [isExportModalOpen, setIsExportModalOpen] = useState(false);
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
+    const [isBulkBadgeModalOpen, setIsBulkBadgeModalOpen] = useState(false);
+    const [isBadgeManagerOpen, setIsBadgeManagerOpen] = useState(false);
     const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
 
     const [selectedItemIds, setSelectedItemIds] = useState(new Set());
@@ -97,6 +107,7 @@ const ItemTable = () => {
         isExist: true,
         isShowed: true,
         sortOrder: 0,
+        badgeIds: [],
         specifications: {}
     });
 
@@ -123,7 +134,8 @@ const ItemTable = () => {
         Promise.all([
             loadItems(),
             loadMainCategories(),
-            loadAllCategories()
+            loadAllCategories(),
+            loadBadges()
         ]).finally(() => setIsInitialLoading(false));
     }, []);
 
@@ -182,6 +194,19 @@ const ItemTable = () => {
         return category ? (category.name || '').trim() : 'Неизвестно';
     }, [allCategories]);
 
+    const badgeMap = useMemo(() => createBadgeMap(badges), [badges]);
+
+    const badgeUsageCounts = useMemo(() => {
+        const counts = {};
+        for (const item of items) {
+            const ids = normalizeBadgeIds(item.badgeIds);
+            for (const id of ids) {
+                counts[id] = (counts[id] || 0) + 1;
+            }
+        }
+        return counts;
+    }, [items]);
+
     useEffect(() => {
         const query = searchTerm.trim().toLowerCase();
         let result = items.filter((item) => {
@@ -192,11 +217,17 @@ const ItemTable = () => {
             const itemCatId = item.categoryId || item.kategoryId;
             const matchesCategory = selectedFilterCategory === '' || String(itemCatId) === String(selectedFilterCategory);
 
+            const itemBadgeIds = normalizeBadgeIds(item.badgeIds).filter((id) => badgeMap.has(id));
+            const matchesBadge = selectedFilterBadge === ''
+                || (selectedFilterBadge === 'any' && itemBadgeIds.length > 0)
+                || (selectedFilterBadge === 'none' && itemBadgeIds.length === 0)
+                || itemBadgeIds.includes(Number(selectedFilterBadge));
+
             const matchesStatus = statusFilter === 'all'
                 || (statusFilter === 'outOfStock' && !item.isExist)
                 || (statusFilter === 'hidden' && !item.isShowed);
 
-            return matchesSearch && matchesCategory && matchesStatus;
+            return matchesSearch && matchesCategory && matchesBadge && matchesStatus;
         });
 
         const savedOrder = (item) => toSortNumber(item.sortOrder);
@@ -242,7 +273,16 @@ const ItemTable = () => {
         }
 
         setFilteredItems(result);
-    }, [searchTerm, selectedFilterCategory, statusFilter, items, sortConfig, getMainCategoryName, getCategoryName]);
+    }, [searchTerm, selectedFilterCategory, selectedFilterBadge, statusFilter, items, sortConfig, getMainCategoryName, getCategoryName, badgeMap]);
+
+    const loadBadges = async () => {
+        try {
+            const data = await fetchAllBadges({ force: true });
+            setBadges(sortBadgesList(data));
+        } catch (error) {
+            console.error('Error loading badges:', error);
+        }
+    };
 
     const loadItems = async () => {
         try {
@@ -485,6 +525,65 @@ const ItemTable = () => {
         }
     };
 
+    const handleApplyBulkBadges = async (updates, successText) => {
+        if (!Array.isArray(updates) || updates.length === 0) return;
+
+        const previousSnapshot = items;
+        const updatesMap = new Map(updates.map((u) => [u.id, u.badgeIds]));
+
+        setItems((prev) => prev.map((item) => (
+            updatesMap.has(item.id)
+                ? { ...item, badgeIds: updatesMap.get(item.id) }
+                : item
+        )));
+
+        try {
+            const response = await bulkUpdateItems(updates);
+            if (!response) {
+                throw new Error('Не удалось обновить бейджи');
+            }
+            setSelectedItemIds(new Set());
+            showToast({ message: successText || `Бейджи обновлены (${updates.length})`, type: 'success' });
+        } catch (error) {
+            console.error(error);
+            setItems(previousSnapshot);
+            showToast({ message: 'Ошибка при массовом обновлении бейджей', type: 'error' });
+        }
+    };
+
+    const handleToggleFormBadge = (badgeId) => {
+        const numId = Number(badgeId);
+        setFormData((prev) => {
+            const current = normalizeBadgeIds(prev.badgeIds);
+            const next = current.includes(numId)
+                ? current.filter((id) => id !== numId)
+                : [...current, numId];
+            return { ...prev, badgeIds: next };
+        });
+    };
+
+    const handleBadgesChange = (nextBadges) => {
+        setBadges(sortBadgesList(nextBadges));
+    };
+
+    const handleBadgeDeleted = (deletedId) => {
+        const numId = Number(deletedId);
+        setBadges((prev) => prev.filter((b) => Number(b.id) !== numId));
+        setItems((prev) => prev.map((item) => {
+            const current = normalizeBadgeIds(item.badgeIds);
+            if (!current.includes(numId)) return item;
+            return { ...item, badgeIds: current.filter((id) => id !== numId) };
+        }));
+        setFormData((prev) => {
+            const current = normalizeBadgeIds(prev.badgeIds);
+            if (!current.includes(numId)) return prev;
+            return { ...prev, badgeIds: current.filter((id) => id !== numId) };
+        });
+        if (String(selectedFilterBadge) === String(numId)) {
+            setSelectedFilterBadge('');
+        }
+    };
+
     const existingItemAliases = useMemo(() => (
         items
             .filter((i) => !editingItem || i.id !== editingItem.id)
@@ -562,6 +661,7 @@ const ItemTable = () => {
             isExist: true,
             isShowed: true,
             sortOrder: 0,
+            badgeIds: [],
             specifications: {}
         };
         setFormData(blankData);
@@ -605,6 +705,7 @@ const ItemTable = () => {
             isExist: item.isExist ?? true,
             isShowed: item.isShowed ?? true,
             sortOrder: item.sortOrder ?? 0,
+            badgeIds: normalizeBadgeIds(item.badgeIds),
             specifications: itemSpecifications
         };
 
@@ -651,6 +752,7 @@ const ItemTable = () => {
             isExist: item.isExist ?? true,
             isShowed: item.isShowed ?? true,
             sortOrder: item.sortOrder ?? 0,
+            badgeIds: normalizeBadgeIds(item.badgeIds),
             specifications: itemSpecifications
         }, fullSync, allAliases);
 
@@ -934,6 +1036,7 @@ const ItemTable = () => {
         myFormData.append('isShowed', formData.isShowed);
         const rawSort = formData.sortOrder;
         myFormData.append('sortOrder', rawSort === '' || rawSort === undefined || rawSort === null ? '0' : String(rawSort));
+        myFormData.append('badgeIds', JSON.stringify(normalizeBadgeIds(formData.badgeIds)));
     };
 
     const updateFilterAttributeValues = async (newSpecifications) => {
@@ -946,6 +1049,9 @@ const ItemTable = () => {
 
             const updatePromises = [];
             for (const filter of allFilters) {
+                if (filter.buttonType !== 'select' && filter.buttonType !== 'color') {
+                    continue;
+                }
                 let currentValues = [];
                 if (Array.isArray(filter.attributeValues)) {
                     currentValues = filter.attributeValues;
@@ -986,6 +1092,55 @@ const ItemTable = () => {
             }
         } catch (error) {
             console.error('Ошибка при обновлении значений фильтров:', error);
+        }
+    };
+
+    const handleQuickAddFilterValue = async (filter, rawNewValue) => {
+        const trimmed = String(rawNewValue || '').trim();
+        if (!trimmed || !filter) return false;
+
+        let currentValues = [];
+        if (Array.isArray(filter.attributeValues)) {
+            currentValues = filter.attributeValues;
+        } else if (typeof filter.attributeValues === 'string') {
+            try {
+                currentValues = JSON.parse(filter.attributeValues);
+            } catch (e) {
+                currentValues = [];
+            }
+        }
+
+        if (currentValues.includes(trimmed)) {
+            handleSpecificationChange(filter.name, trimmed);
+            return true;
+        }
+
+        const nextValues = [...currentValues, trimmed];
+        const targetCatId = filter.categoryId !== undefined && filter.categoryId !== null
+            ? filter.categoryId
+            : (filter.kategoryId || formData.kategoryId || formData.categoryId);
+
+        try {
+            await updateFilter(filter.id, {
+                name: filter.name,
+                buttonType: filter.buttonType,
+                categoryId: Number(targetCatId),
+                kategoryId: Number(targetCatId),
+                addition: filter.addition || '',
+                attributeValues: nextValues,
+                filterIndex: filter.filterIndex
+            });
+
+            setFiltersForCategory((prev) => prev.map((f) => (
+                f.id === filter.id ? { ...f, attributeValues: nextValues } : f
+            )));
+            handleSpecificationChange(filter.name, trimmed);
+            showToast({ message: `Значение «${trimmed}» добавлено в «${filter.name}»`, type: 'success' });
+            return true;
+        } catch (error) {
+            console.error(error);
+            showToast({ message: error?.message || 'Не удалось добавить значение фильтра', type: 'error' });
+            return false;
         }
     };
 
@@ -1059,37 +1214,6 @@ const ItemTable = () => {
         try {
             await deleteItemById(id);
 
-            const itemCatId = itemToDelete ? (itemToDelete.categoryId || itemToDelete.kategoryId) : null;
-            if (itemToDelete && itemToDelete.specificationsJSONB && itemCatId) {
-                const categoryItems = items.filter(
-                    (item) => item.id !== id && (item.categoryId === itemCatId || item.kategoryId === itemCatId)
-                );
-                const allFilters = await fetchAllFiltersByCategoryId(itemCatId);
-
-                if (allFilters && Array.isArray(allFilters)) {
-                    for (const filter of allFilters) {
-                        const allValues = new Set();
-                        categoryItems.forEach((item) => {
-                            if (item.specificationsJSONB && item.specificationsJSONB[filter.name]) {
-                                allValues.add(item.specificationsJSONB[filter.name]);
-                            }
-                        });
-                        const targetCatId = filter.categoryId !== undefined && filter.categoryId !== null
-                            ? filter.categoryId
-                            : (filter.kategoryId || itemCatId);
-
-                        await updateFilter(filter.id, {
-                            name: filter.name,
-                            buttonType: filter.buttonType,
-                            categoryId: Number(targetCatId),
-                            kategoryId: Number(targetCatId),
-                            addition: filter.addition || '',
-                            attributeValues: Array.from(allValues),
-                            filterIndex: filter.filterIndex
-                        });
-                    }
-                }
-            }
             setSelectedItemIds((prev) => {
                 if (!prev.has(id)) return prev;
                 const next = new Set(prev);
@@ -1161,7 +1285,21 @@ const ItemTable = () => {
                 onAdd={openAddModal}
                 addButtonText="Добавить товар"
                 extraActions={
-                    <div className="more-actions-dropdown" ref={moreMenuRef}>
+                    <div className="header-extra-group">
+                        <button
+                            type="button"
+                            className="btn-manage-badges"
+                            onClick={() => setIsBadgeManagerOpen(true)}
+                            title="Создать и настроить бейджи (стикеры) для товаров"
+                        >
+                            <FiTag />
+                            <span>Бейджи</span>
+                            {badges.length > 0 && (
+                                <span className="badges-count-chip">{badges.length}</span>
+                            )}
+                        </button>
+
+                        <div className="more-actions-dropdown" ref={moreMenuRef}>
                         <button
                             type="button"
                             className={`btn-more-actions ${isMoreMenuOpen ? 'open' : ''}`}
@@ -1223,6 +1361,7 @@ const ItemTable = () => {
                                 </button>
                             </div>
                         )}
+                        </div>
                     </div>
                 }
             >
@@ -1267,6 +1406,22 @@ const ItemTable = () => {
                         <option key={cat.id} value={cat.id}>{(cat.name || '').trim()}</option>
                     ))}
                 </select>
+
+                <select
+                    value={selectedFilterBadge}
+                    onChange={(e) => setSelectedFilterBadge(e.target.value)}
+                    className="admin-form-select admin-badge-filter-select"
+                    aria-label="Фильтр по бейджу"
+                >
+                    <option value="">Все бейджи</option>
+                    <option value="any">С любым бейджем</option>
+                    <option value="none">Без бейджей</option>
+                    {badges.map((badge) => (
+                        <option key={badge.id} value={badge.id}>
+                            {badge.name} ({badgeUsageCounts[badge.id] || 0})
+                        </option>
+                    ))}
+                </select>
             </AdminPageHeader>
 
             <AdminTable
@@ -1281,6 +1436,7 @@ const ItemTable = () => {
                     <ItemTableRow
                         key={item.id}
                         item={item}
+                        badgeMap={badgeMap}
                         isSelected={selectedItemIds.has(item.id)}
                         onToggleSelect={handleToggleSelect}
                         getCategoryName={getCategoryName}
@@ -1341,6 +1497,15 @@ const ItemTable = () => {
                         </button>
                         <button
                             type="button"
+                            className="btn-bulk-pill"
+                            onClick={() => setIsBulkBadgeModalOpen(true)}
+                            title="Добавить или убрать бейджи у выбранных товаров"
+                        >
+                            <FiTag />
+                            <span>Бейджи…</span>
+                        </button>
+                        <button
+                            type="button"
                             className="btn-bulk-pill is-accent"
                             onClick={() => setIsBulkPriceModalOpen(true)}
                         >
@@ -1386,6 +1551,7 @@ const ItemTable = () => {
                 handleVideoChange={handleVideoChange}
                 filtersForCategory={filtersForCategory}
                 handleSpecificationChange={handleSpecificationChange}
+                onQuickAddFilterValue={handleQuickAddFilterValue}
                 handleSubmitWithoutClose={handleSubmitWithoutClose}
                 seoAutoSync={seoAutoSync}
                 existingAliases={existingItemAliases}
@@ -1393,6 +1559,9 @@ const ItemTable = () => {
                 onSeoFieldChange={handleSeoFieldChange}
                 onGenerateSeoField={handleGenerateSeoField}
                 onGenerateAllSeo={handleGenerateAllSeo}
+                badges={badges}
+                onToggleBadge={handleToggleFormBadge}
+                onOpenBadgeManager={() => setIsBadgeManagerOpen(true)}
             />
 
             <ItemExportModal
@@ -1431,6 +1600,24 @@ const ItemTable = () => {
                 onClose={() => setIsBulkPriceModalOpen(false)}
                 selectedItems={selectedItemsList}
                 onApplyPrices={handleApplyBulkPrices}
+            />
+
+            <ItemBulkBadgeModal
+                isOpen={isBulkBadgeModalOpen}
+                onClose={() => setIsBulkBadgeModalOpen(false)}
+                selectedItems={selectedItemsList}
+                badges={badges}
+                onApplyBadges={handleApplyBulkBadges}
+                onOpenBadgeManager={() => setIsBadgeManagerOpen(true)}
+            />
+
+            <BadgeManagerModal
+                isOpen={isBadgeManagerOpen}
+                onClose={() => setIsBadgeManagerOpen(false)}
+                badges={badges}
+                badgeUsageCounts={badgeUsageCounts}
+                onBadgesChange={handleBadgesChange}
+                onBadgeDeleted={handleBadgeDeleted}
             />
 
             <Loader isVisible={isSaving} text="Сохранение..." />

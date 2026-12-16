@@ -10,6 +10,7 @@ import AddToCart from '../../../customUI/addToCartButton/AddToCartButton';
 import { ItemCardSkeleton } from '../../../components/skeletons';
 import { FiSearch, FiPackage } from 'react-icons/fi';
 import { compareItemsStorefrontDefault } from '../../../utils/defaultSort';
+import { useBadges } from '../../../http/badgeApi';
 import "./ItemSearchPage.scss";
 
 function getSearchParam(search, param) {
@@ -19,6 +20,7 @@ function getSearchParam(search, param) {
 
 const ItemSearchPage = () => {
     const location = useLocation();
+    const { badgeMap } = useBadges();
     const query = getSearchParam(location.search, 'q');
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -99,6 +101,7 @@ const ItemSearchPage = () => {
                                                 categoryName={item.categoryName}
                                                 mainAlias={item.mainCategoryAlias}
                                                 alias={item.categoryAlias}
+                                                badgeMap={badgeMap}
                                             />
                                         )}
                                     </AddToCart>

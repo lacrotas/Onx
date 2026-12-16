@@ -6,6 +6,27 @@
     min-height: 100vh;
     padding-bottom: 60px;
 
+    .btn-collapse-all {
+        height: var(--admin-control-h, 36px);
+        padding: 0 12px;
+        border-radius: $admin-radius-md;
+        border: 1px solid $admin-border;
+        background: $admin-bg-card;
+        color: $admin-text-secondary;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: $admin-transition-interactive;
+        @include tactile-press;
+
+        &:hover {
+            border-color: $admin-border-hover;
+            color: $admin-text-main;
+            background: $admin-bg-input;
+        }
+    }
+
     .content-container {
         width: 100%;
         padding: 24px 32px;
@@ -20,15 +41,106 @@
     }
 
     .category-group {
-        margin-bottom: 40px;
+        margin-bottom: 28px;
 
-        .group-title {
+        &.collapsed {
+            margin-bottom: 14px;
+        }
+
+        .group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
             margin-bottom: 16px;
             padding-bottom: 10px;
             border-bottom: 1px solid $admin-border;
+        }
+
+        &.collapsed .group-header {
+            margin-bottom: 0;
+        }
+
+        .group-toggle-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: transparent;
+            border: none;
+            padding: 4px 6px 4px 0;
+            margin: 0;
+            cursor: pointer;
+            text-align: left;
+            color: $admin-text-main;
+            border-radius: $admin-radius-sm;
+            transition: $admin-transition-colors;
+
+            &:hover .group-title {
+                color: $admin-primary;
+            }
+        }
+
+        .group-chevron {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: $admin-text-muted;
+            font-size: 16px;
+        }
+
+        .group-title {
+            margin: 0;
             color: $admin-text-main;
             font-size: 18px;
             font-weight: 600;
+            transition: $admin-transition-colors;
+        }
+
+        .group-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 22px;
+            height: 22px;
+            padding: 0 7px;
+            border-radius: 999px;
+            background: $admin-bg-input;
+            border: 1px solid $admin-border;
+            color: $admin-text-secondary;
+            font-size: 12px;
+            font-weight: 600;
+            @include tabular-nums;
+        }
+
+        .btn-add-in-group,
+        .btn-open-split {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 30px;
+            padding: 0 11px;
+            border-radius: 999px;
+            border: 1px solid $admin-border;
+            background: $admin-bg-card;
+            color: $admin-text-secondary;
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover {
+                border-color: $admin-primary;
+                color: $admin-primary;
+                background: rgba(0, 113, 227, 0.06);
+            }
+        }
+
+        .group-header-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
         }
 
         .filter-grid {
@@ -36,6 +148,94 @@
             grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
             gap: 20px;
             width: 100%;
+        }
+    }
+
+    .filter-split-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 310px;
+        gap: 24px;
+        align-items: start;
+        width: 100%;
+    }
+
+    .filter-editor-column {
+        min-width: 0;
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+            width: 100%;
+        }
+    }
+
+    .split-category-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid $admin-border;
+
+        .split-category-title-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .split-category-title {
+            margin: 0;
+            color: $admin-text-main;
+            font-size: 19px;
+            font-weight: 600;
+        }
+
+        .split-category-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 999px;
+            background: $admin-bg-input;
+            border: 1px solid $admin-border;
+            color: $admin-text-secondary;
+            font-size: 12px;
+            font-weight: 600;
+            @include tabular-nums;
+        }
+
+        .btn-add-in-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 32px;
+            padding: 0 13px;
+            border-radius: 999px;
+            border: 1px solid $admin-border;
+            background: $admin-bg-card;
+            color: $admin-text-main;
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: $admin-transition-interactive;
+            @include tactile-press;
+
+            &:hover {
+                border-color: $admin-primary;
+                color: $admin-primary;
+                background: rgba(0, 113, 227, 0.06);
+            }
+        }
+    }
+
+    @media (max-width: 1100px) {
+        .filter-split-layout {
+            grid-template-columns: 1fr;
         }
     }
 }

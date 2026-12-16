@@ -733,6 +733,97 @@
                             white-space: nowrap;
                         }
                     }
+
+                    .spec-select-group {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 8px;
+                    }
+
+                    .spec-select-row {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+
+                        .form-select {
+                            flex: 1;
+                            min-width: 0;
+                        }
+                    }
+
+                    .spec-color-preview {
+                        width: 22px;
+                        height: 22px;
+                        border-radius: 50%;
+                        flex-shrink: 0;
+
+                        &.bordered {
+                            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.24);
+                        }
+
+                        &.unknown {
+                            background: repeating-linear-gradient(45deg, #d1d1d6, #d1d1d6 3px, #f2f2f7 3px, #f2f2f7 6px);
+                            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+                        }
+                    }
+
+                    .spec-quick-add-toggle,
+                    .spec-quick-add-submit {
+                        width: 34px;
+                        height: 36px;
+                        border-radius: $admin-radius-md;
+                        border: 1px solid $admin-border;
+                        background: #ffffff;
+                        color: $admin-text-secondary;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        cursor: pointer;
+                        flex-shrink: 0;
+                        transition: $admin-transition-interactive;
+                        @include tactile-press;
+
+                        &:hover:not(:disabled) {
+                            border-color: $admin-primary;
+                            color: $admin-primary;
+                            background: rgba(0, 113, 227, 0.06);
+                        }
+
+                        &.active {
+                            border-color: $admin-border-hover;
+                            color: $admin-text-main;
+                        }
+
+                        &:disabled {
+                            opacity: 0.45;
+                            cursor: not-allowed;
+                        }
+                    }
+
+                    .spec-quick-add-box {
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+
+                        .spec-quick-add-input {
+                            flex: 1;
+                            height: 34px;
+                            font-size: 13px;
+                        }
+
+                        .spec-quick-add-submit {
+                            height: 34px;
+                            width: 34px;
+                            background: $admin-primary;
+                            border-color: $admin-primary;
+                            color: #ffffff;
+
+                            &:hover:not(:disabled) {
+                                background: $admin-primary-hover;
+                                color: #ffffff;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -789,6 +880,138 @@
 
                 &:hover {
                     background: $admin-primary-hover;
+                }
+            }
+        }
+    }
+
+    .badges-picker-section {
+        background: $admin-bg;
+        border: 1px solid $admin-border;
+        border-radius: $admin-radius-md;
+        padding: 12px 14px;
+        gap: 10px;
+
+        .badges-picker-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+
+            .badges-picker-title-row {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                flex-wrap: wrap;
+
+                label {
+                    margin: 0;
+                    font-size: 13.5px;
+                    font-weight: 500;
+                    color: $admin-text-main;
+                }
+
+                .badges-picker-hint {
+                    font-size: 12px;
+                    color: $admin-text-muted;
+
+                    &.is-warning {
+                        color: $admin-warning;
+                        font-weight: 500;
+                    }
+                }
+            }
+
+            .btn-manage-badges-inline {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 28px;
+                padding: 0 10px;
+                border-radius: $admin-radius-sm;
+                border: 1px solid $admin-border;
+                background: #ffffff;
+                color: $admin-text-secondary;
+                font-size: 12.5px;
+                font-weight: 500;
+                cursor: pointer;
+                transition: $admin-transition-interactive;
+                @include tactile-press;
+
+                &:hover {
+                    border-color: $admin-primary;
+                    color: $admin-primary;
+                }
+            }
+        }
+
+        .badges-picker-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+
+            .badge-toggle-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                height: 30px;
+                padding: 0 11px;
+                border-radius: 7px;
+                border: 1px solid $admin-border;
+                background: #ffffff;
+                color: $admin-text-main;
+                font-size: 12.5px;
+                font-weight: 500;
+                cursor: pointer;
+                transition: $admin-transition-interactive;
+                @include tactile-press;
+
+                &:hover:not(.selected) {
+                    border-color: $admin-border-hover;
+                    background: #f5f5f7;
+                }
+
+                .badge-pill-dot {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 50%;
+                    flex-shrink: 0;
+                }
+
+                .badge-pill-check {
+                    font-size: 13px;
+                }
+            }
+        }
+
+        .badges-picker-empty {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            font-size: 13px;
+            color: $admin-text-muted;
+
+            .btn-create-first-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 30px;
+                padding: 0 12px;
+                border-radius: $admin-radius-sm;
+                border: 1px solid rgba($admin-primary, 0.28);
+                background: rgba($admin-primary, 0.08);
+                color: $admin-primary;
+                font-size: 12.5px;
+                font-weight: 500;
+                cursor: pointer;
+                transition: $admin-transition-interactive;
+                @include tactile-press;
+
+                &:hover {
+                    background: rgba($admin-primary, 0.14);
                 }
             }
         }

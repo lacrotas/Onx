@@ -19,11 +19,13 @@ router.use('/kategoryRouter', CategoryRouter);
 /* item routers */
 const attributeRouter = require('./attributeRouter');
 const itemRouter = require('./itemRouter');
+const badgeRouter = require('./badgeRouter');
 const reviewRouter = require('./reviewRouter');
 const itemGroupRouter = require('./itemGroupRouter');
 
 router.use('/attributeRouter', attributeRouter);
 router.use('/itemRouter', itemRouter);
+router.use('/badgeRouter', badgeRouter);
 router.use('/reviewRouter', reviewRouter);
 router.use('/itemGroupRouter', itemGroupRouter);
 

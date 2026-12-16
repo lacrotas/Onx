@@ -18,6 +18,9 @@ import AddToCart from '../../../customUI/addToCartButton/AddToCartButton';
 import { ProductDetailSkeleton } from '../../../components/skeletons';
 import NotFoundPage from '../notFoundPage/NotFoundPage';
 import { logViewItem } from '../../../utils/analytics';
+import { useBadges } from '../../../http/badgeApi';
+import { resolveItemBadges } from '../../../utils/badges';
+import ProductBadges from '../../../components/productBadges/ProductBadges';
 
 // Вспомогательная функция для удаления HTML-тегов из описания для meta-тегов
 const stripHtml = (html) => {
@@ -28,6 +31,7 @@ const stripHtml = (html) => {
 const CurrentItemPage = () => {
     const history = useHistory();
     const { allias, mainAllias, itemAllias } = useParams();
+    const { badgeMap } = useBadges();
     const [item, setItem] = useState(null);
     const [itemGroup, setItemGroup] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -294,6 +298,10 @@ const CurrentItemPage = () => {
                     <ItemGallery item={item} />
 
                     <div className="apple-info-col">
+                        <ProductBadges
+                            badges={resolveItemBadges(item, badgeMap, { respectStock: true })}
+                            variant="detail"
+                        />
                         <h1 className="apple-product-title my_h1">{item.name}</h1>
 
                         <div className="apple-price-row">

@@ -1,0 +1,57 @@
+.product-badges {
+    &.is-card {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+        max-width: calc(100% - 16px);
+        pointer-events: none;
+
+        @media (max-width: 600px) {
+            top: 6px;
+            left: 6px;
+            gap: 4px;
+            max-width: calc(100% - 12px);
+        }
+    }
+
+    &.is-detail {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+
+        .product-badge-pill {
+            padding: 5px 12px;
+            font-size: 12.5px;
+        }
+    }
+
+    .product-badge-pill {
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: 0.01em;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+
+        @media (max-width: 600px) {
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-size: 10.5px;
+        }
+    }
+}

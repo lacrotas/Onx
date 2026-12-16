@@ -13,6 +13,45 @@ function parseSortOrder(raw) {
     return Number.isNaN(parsed) ? null : parsed;
 }
 
+function parseBadgeIds(raw) {
+    if (raw === undefined) return undefined;
+    if (raw === null || raw === '' || raw === 'null' || raw === 'undefined') {
+        return [];
+    }
+
+    let list = raw;
+    if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        if (!trimmed) return [];
+        if (trimmed.startsWith('[')) {
+            try {
+                list = JSON.parse(trimmed);
+            } catch (e) {
+                list = [];
+            }
+        } else if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+            list = trimmed.slice(1, -1).split(',');
+        } else {
+            list = trimmed.split(',');
+        }
+    }
+
+    if (!Array.isArray(list)) {
+        return [];
+    }
+
+    const seen = new Set();
+    const result = [];
+    for (const entry of list) {
+        const num = parseInt(String(entry).trim(), 10);
+        if (Number.isInteger(num) && num > 0 && !seen.has(num)) {
+            seen.add(num);
+            result.push(num);
+        }
+    }
+    return result;
+}
+
 function parseImageOrder(imageOrderRaw) {
     if (imageOrderRaw === undefined || imageOrderRaw === null || imageOrderRaw === '') {
         return null;
@@ -128,6 +167,9 @@ async function syncCategoryAttributes(categoryId, specsList = []) {
     try {
         const attributes = await Attribute.findAll({ where: { categoryId } });
         for (const attr of attributes) {
+            if (attr.buttonType !== 'select' && attr.buttonType !== 'color') {
+                continue;
+            }
             let existingVals = [];
             if (Array.isArray(attr.attributeValues)) {
                 existingVals = attr.attributeValues;
@@ -341,7 +383,7 @@ class itemController {
         let processedVideo = null;
 
         try {
-            const { mainKategoryId, kategoryId, categoryId, name, barcode, price, description, specificationsJSONB, alias, seo_title, seo_desc, isExist, isShowed, sortOrder } = req.body;
+            const { mainKategoryId, kategoryId, categoryId, name, barcode, price, description, specificationsJSONB, alias, seo_title, seo_desc, isExist, isShowed, sortOrder, badgeIds } = req.body;
 
             processedImages = req.processedImages || [];
             processedVideo = req.processedVideo || null;
@@ -408,6 +450,7 @@ class itemController {
                 isExist: isExist !== undefined ? (isExist === 'true' || isExist === true) : true,
                 isShowed: isShowed !== undefined ? (isShowed === 'true' || isShowed === true) : true,
                 sortOrder: parseSortOrder(sortOrder) ?? 0,
+                badgeIds: parseBadgeIds(badgeIds) ?? [],
                 rating: "0",
                 reviewNumber: "0"
             });
@@ -508,6 +551,7 @@ class itemController {
             if (req.body.isExist !== undefined) updateData.isExist = req.body.isExist;
             if (req.body.isShowed !== undefined) updateData.isShowed = req.body.isShowed;
             if (req.body.sortOrder !== undefined) updateData.sortOrder = parseSortOrder(req.body.sortOrder) ?? 0;
+            if (req.body.badgeIds !== undefined) updateData.badgeIds = parseBadgeIds(req.body.badgeIds) ?? [];
             if (req.body.rating !== undefined) updateData.rating = req.body.rating;
             if (req.body.reviewNumber !== undefined) updateData.reviewNumber = req.body.reviewNumber;
 
@@ -592,7 +636,7 @@ class itemController {
             const errors = [];
 
             for (const itemData of items) {
-                const { id, barcode, price, isExist, isShowed, sortOrder } = itemData;
+                const { id, barcode, price, isExist, isShowed, sortOrder, badgeIds } = itemData;
 
                 if (!id) {
                     errors.push({ item: itemData, error: "Не указан обязательный ID товара" });
@@ -617,6 +661,9 @@ class itemController {
                 if (sortOrder !== undefined) {
                     const parsedSort = parseSortOrder(sortOrder);
                     if (parsedSort !== null) updateFields.sortOrder = parsedSort;
+                }
+                if (badgeIds !== undefined) {
+                    updateFields.badgeIds = parseBadgeIds(badgeIds) ?? [];
                 }
 
                 if (Object.keys(updateFields).length > 0) {
