@@ -201,6 +201,21 @@ const start = async () => {
         } catch (colErr) {
             console.error('Error ensuring colorMap column:', colErr.message);
         }
+        try {
+            await sequelize.query('ALTER TABLE items ADD COLUMN IF NOT EXISTS "autoStock" BOOLEAN NOT NULL DEFAULT true;');
+        } catch (colErr) {
+            console.error('Error ensuring autoStock column:', colErr.message);
+        }
+        try {
+            await sequelize.query('ALTER TABLE items ADD COLUMN IF NOT EXISTS "autoRrc" BOOLEAN NOT NULL DEFAULT true;');
+        } catch (colErr) {
+            console.error('Error ensuring autoRrc column:', colErr.message);
+        }
+        try {
+            await sequelize.query('ALTER TABLE items ADD COLUMN IF NOT EXISTS "wholesalePrice" NUMERIC(12, 2);');
+        } catch (colErr) {
+            console.error('Error ensuring wholesalePrice column:', colErr.message);
+        }
         app.listen(PORT, () => console.log(`server start on port ${PORT}`));
     } catch (e) {
         console.log(e);

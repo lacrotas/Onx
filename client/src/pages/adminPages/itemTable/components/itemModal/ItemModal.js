@@ -196,6 +196,34 @@ const ItemModal = ({
                             </label>
                         </div>
 
+                        <div className="form-row checkbox-row">
+                            <label className="custom-checkbox" title="Автоматически обновлять цену продажи из привязанных прайс-листов">
+                                <input
+                                    type="checkbox"
+                                    name="autoRrc"
+                                    checked={formData.autoRrc !== false}
+                                    onChange={handleInputChange}
+                                />
+                                <span className="checkmark" />
+                                <span>Авто-РРЦ из прайсов</span>
+                            </label>
+                            <label className="custom-checkbox" title="Автоматически обновлять «В наличии» по остаткам поставщиков">
+                                <input
+                                    type="checkbox"
+                                    name="autoStock"
+                                    checked={formData.autoStock !== false}
+                                    onChange={handleInputChange}
+                                />
+                                <span className="checkmark" />
+                                <span>Авто-остаток из прайсов</span>
+                            </label>
+                            {formData.wholesalePrice !== null && formData.wholesalePrice !== undefined && formData.wholesalePrice !== '' && (
+                                <span className="form-hint" style={{ marginLeft: 'auto', fontSize: 12, color: '#6e6e73' }}>
+                                    Опт (справочно): <strong>{formData.wholesalePrice} BYN</strong>
+                                </span>
+                            )}
+                        </div>
+
                         {(() => {
                             const selectedBadgeIds = normalizeBadgeIds(formData.badgeIds);
                             const tooManySelected = selectedBadgeIds.length > 3;

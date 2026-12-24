@@ -19,6 +19,7 @@ import { fetchAllBadges } from '../../../http/badgeApi';
 import { fetchAllFiltersByCategoryId, updateFilter } from '../../../http/filterApi';
 import AdminPageHeader from '../shared/components/AdminPageHeader';
 import { AdminTable } from '../shared/components/AdminTable';
+import { updateSiteItemAutoSettings } from '../../../http/priceListApi';
 import ItemTableRow from './components/itemTableRow/ItemTableRow';
 import ItemModal from './components/itemModal/ItemModal';
 import ItemExportModal from './components/itemExportModal/ItemExportModal';
@@ -54,6 +55,8 @@ const serializeFormSnapshot = (data) => JSON.stringify({
     videoUrl: data.videoUrl || '',
     isExist: Boolean(data.isExist),
     isShowed: Boolean(data.isShowed),
+    autoStock: data.autoStock !== false,
+    autoRrc: data.autoRrc !== false,
     sortOrder: String(data.sortOrder ?? 0),
     badgeIds: normalizeBadgeIds(data.badgeIds),
     specifications: data.specifications || {},
@@ -106,6 +109,9 @@ const ItemTable = () => {
         images: [],
         isExist: true,
         isShowed: true,
+        autoStock: true,
+        autoRrc: true,
+        wholesalePrice: null,
         sortOrder: 0,
         badgeIds: [],
         specifications: {}
@@ -394,6 +400,29 @@ const ItemTable = () => {
         }
     };
 
+    const handleInlineAutoSettingToggle = async (item, field, nextVal) => {
+        const prevSnapshot = { ...item };
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: nextVal } : i)));
+
+        try {
+            const updated = await updateSiteItemAutoSettings(item.id, {
+                [field]: nextVal,
+                recalculate: true
+            });
+            setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...updated, priceSummary: i.priceSummary } : i)));
+            const label = field === 'autoRrc' ? 'Авто-РРЦ' : 'Авто-остаток';
+            showToast({
+                message: `${label}: ${nextVal ? 'включено' : 'выключено'}`,
+                type: 'success',
+                duration: 2200
+            });
+        } catch (error) {
+            console.error(error);
+            setItems((prev) => prev.map((i) => (i.id === item.id ? prevSnapshot : i)));
+            showToast({ message: error.message || 'Не удалось обновить автонастройку', type: 'error' });
+        }
+    };
+
     const handleInlinePriceCommit = async (item, nextPrice) => {
         const prevPrice = item.price;
         setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, price: nextPrice } : i)));
@@ -660,6 +689,9 @@ const ItemTable = () => {
             images: [],
             isExist: true,
             isShowed: true,
+            autoStock: true,
+            autoRrc: true,
+            wholesalePrice: null,
             sortOrder: 0,
             badgeIds: [],
             specifications: {}
@@ -704,6 +736,9 @@ const ItemTable = () => {
             images: itemImages,
             isExist: item.isExist ?? true,
             isShowed: item.isShowed ?? true,
+            autoStock: item.autoStock !== false,
+            autoRrc: item.autoRrc !== false,
+            wholesalePrice: item.wholesalePrice ?? null,
             sortOrder: item.sortOrder ?? 0,
             badgeIds: normalizeBadgeIds(item.badgeIds),
             specifications: itemSpecifications
@@ -1034,6 +1069,8 @@ const ItemTable = () => {
         myFormData.append('specificationsJSONB', JSON.stringify(formData.specifications));
         myFormData.append('isExist', formData.isExist);
         myFormData.append('isShowed', formData.isShowed);
+        myFormData.append('autoStock', formData.autoStock !== false);
+        myFormData.append('autoRrc', formData.autoRrc !== false);
         const rawSort = formData.sortOrder;
         myFormData.append('sortOrder', rawSort === '' || rawSort === undefined || rawSort === null ? '0' : String(rawSort));
         myFormData.append('badgeIds', JSON.stringify(normalizeBadgeIds(formData.badgeIds)));
@@ -1253,6 +1290,7 @@ const ItemTable = () => {
         { label: 'Категория', sortKey: 'categoryId', width: '170px' },
         { label: 'Фото', width: '74px' },
         { label: 'Название и артикул', sortKey: 'name' },
+        { label: 'Прайс', width: '164px' },
         { label: 'Цена', sortKey: 'price', width: '150px' },
         { label: 'Индекс', sortKey: 'sortOrder', width: '96px', title: 'Чем меньше число, тем выше товар. При совпадении — по названию' },
         { label: 'Наличие', width: '96px' },
@@ -1441,6 +1479,7 @@ const ItemTable = () => {
                         onToggleSelect={handleToggleSelect}
                         getCategoryName={getCategoryName}
                         onInlineToggle={handleInlineToggle}
+                        onInlineAutoSettingToggle={handleInlineAutoSettingToggle}
                         onInlinePriceCommit={handleInlinePriceCommit}
                         onInlineSortOrderCommit={handleInlineSortOrderCommit}
                         openEditModal={openEditModal}

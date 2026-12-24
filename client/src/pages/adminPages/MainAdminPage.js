@@ -11,6 +11,8 @@ import QuestionTable from './qwestionTable/QuestionTable';
 import SliderTable from './sliderTable/SliderTable';
 import ReviewTable from './reviewTable/ReviewTable';
 import OrderTable from './orderTable/OrderTable';
+import PriceListManager from './priceLists/PriceListManager';
+import PriceHistoryPage from './priceHistory/PriceHistoryPage';
 import { AdminMinimizedModalsProvider, useAdminMinimizedModalsContext } from './shared/context/AdminMinimizedModalsContext';
 import { AdminFeedbackProvider } from './shared/context/AdminFeedbackContext';
 import { AdminShellProvider, useAdminShell } from './shared/context/AdminShellContext';
@@ -21,7 +23,8 @@ const KEEP_ALIVE_SECTIONS = [
     { id: 'categories', Component: CategoriesSection, modalSectionIds: ['categories', 'mainCategories'] },
     { id: 'filters', Component: FilterTable, modalSectionIds: ['filters'] },
     { id: 'itemGroup', Component: ItemGroupTable, modalSectionIds: ['itemGroup'] },
-    { id: 'sliders', Component: SliderTable, modalSectionIds: ['sliders'] }
+    { id: 'sliders', Component: SliderTable, modalSectionIds: ['sliders'] },
+    { id: 'prices', Component: PriceListManager, modalSectionIds: ['prices'] }
 ];
 
 const KEEP_ALIVE_IDS = new Set(KEEP_ALIVE_SECTIONS.map((s) => s.id));
@@ -30,6 +33,7 @@ function normalizeTabId(rawTab) {
     if (!rawTab) return 'summary';
     if (rawTab === 'mainCategories') return 'categories';
     if (rawTab === 'questions') return 'qwestion';
+    if (rawTab === 'price-history') return 'priceHistory';
     return rawTab;
 }
 
@@ -68,6 +72,8 @@ function MainAdminLayout({ rawTab, onSyncTab }) {
                 return <OrderTable />;
             case 'reviews':
                 return <ReviewTable />;
+            case 'priceHistory':
+                return <PriceHistoryPage />;
             default:
                 return <AdminSummary onNavigate={(t, payload) => navigateTo(t, payload)} />;
         }

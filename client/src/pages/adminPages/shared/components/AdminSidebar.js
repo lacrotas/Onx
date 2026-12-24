@@ -10,6 +10,8 @@ import {
     FiMessageSquare,
     FiHelpCircle,
     FiImage,
+    FiFileText,
+    FiClock,
     FiChevronLeft,
     FiChevronRight,
     FiExternalLink
@@ -32,7 +34,9 @@ const NAV_GROUPS = [
             { id: 'products', label: 'Товары', icon: FiPackage },
             { id: 'categories', label: 'Категории', icon: FiGrid },
             { id: 'filters', label: 'Фильтры', icon: FiFilter },
-            { id: 'itemGroup', label: 'Группы товаров', icon: FiSliders }
+            { id: 'itemGroup', label: 'Группы товаров', icon: FiSliders },
+            { id: 'prices', label: 'Прайс-листы', icon: FiFileText },
+            { id: 'priceHistory', label: 'История прайсов', icon: FiClock }
         ]
     },
     {
@@ -55,7 +59,9 @@ export function AdminSidebar({
 
     const normalizedActive = activeComponent === 'mainCategories'
         ? 'categories'
-        : (activeComponent === 'questions' ? 'qwestion' : activeComponent);
+        : (activeComponent === 'questions'
+            ? 'qwestion'
+            : (activeComponent === 'price-history' ? 'priceHistory' : activeComponent));
 
     const handleItemClick = (id) => {
         onMenuClick(id);

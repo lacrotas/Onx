@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { FiEdit2, FiCopy, FiTrash2 } from 'react-icons/fi';
+import React, { useState, useEffect, useRef } from 'react';
+import ReactDOM from 'react-dom';
+import { FiEdit2, FiCopy, FiTrash2, FiSliders } from 'react-icons/fi';
 import { hexToBadgeRgba, resolveItemBadges } from '../../../../../utils/badges';
 import './ItemTableRow.scss';
 
@@ -10,6 +11,7 @@ const ItemTableRow = ({
     onToggleSelect,
     getCategoryName,
     onInlineToggle,
+    onInlineAutoSettingToggle,
     onInlinePriceCommit,
     onInlineSortOrderCommit,
     openEditModal,
@@ -19,6 +21,57 @@ const ItemTableRow = ({
     const [priceDraft, setPriceDraft] = useState(item.price !== undefined && item.price !== null ? String(item.price) : '');
     const savedSortOrder = Number.isNaN(parseInt(item.sortOrder, 10)) ? 0 : parseInt(item.sortOrder, 10);
     const [sortOrderDraft, setSortOrderDraft] = useState(String(savedSortOrder));
+    const [isAutoPopoverOpen, setIsAutoPopoverOpen] = useState(false);
+    const [popoverCoords, setPopoverCoords] = useState(null);
+    const triggerRef = useRef(null);
+    const popoverRef = useRef(null);
+
+    useEffect(() => {
+        if (!isAutoPopoverOpen) return;
+
+        const updatePosition = () => {
+            if (!triggerRef.current) return;
+            const rect = triggerRef.current.getBoundingClientRect();
+            const popoverWidth = 248;
+            const estimatedHeight = 166;
+            const spaceBelow = window.innerHeight - rect.bottom;
+            const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
+            const left = Math.max(8, Math.min(rect.left, window.innerWidth - popoverWidth - 8));
+            setPopoverCoords({
+                top: openUp ? Math.max(8, rect.top - estimatedHeight - 6) : rect.bottom + 6,
+                left,
+            });
+        };
+
+        updatePosition();
+
+        const handleOutside = (e) => {
+            if (
+                triggerRef.current && triggerRef.current.contains(e.target)
+            ) {
+                return;
+            }
+            if (popoverRef.current && popoverRef.current.contains(e.target)) {
+                return;
+            }
+            setIsAutoPopoverOpen(false);
+        };
+        const handleKey = (e) => {
+            if (e.key === 'Escape') setIsAutoPopoverOpen(false);
+        };
+        const handleScrollOrResize = () => updatePosition();
+
+        document.addEventListener('mousedown', handleOutside);
+        window.addEventListener('keydown', handleKey);
+        window.addEventListener('scroll', handleScrollOrResize, true);
+        window.addEventListener('resize', handleScrollOrResize);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            window.removeEventListener('keydown', handleKey);
+            window.removeEventListener('scroll', handleScrollOrResize, true);
+            window.removeEventListener('resize', handleScrollOrResize);
+        };
+    }, [isAutoPopoverOpen]);
 
     useEffect(() => {
         setPriceDraft(item.price !== undefined && item.price !== null ? String(item.price) : '');
@@ -144,6 +197,101 @@ const ItemTableRow = ({
                         </div>
                     )}
                 </div>
+            </td>
+            <td className="price-sync-col" onClick={(e) => e.stopPropagation()}>
+                {!item.priceSummary?.linked ? (
+                    <span className="price-sync-empty">—</span>
+                ) : (() => {
+                    const wholesale = Number(item.priceSummary.wholesalePrice);
+                    const hasWholesale = Number.isFinite(wholesale) && wholesale > 0;
+                    const wholesaleText = hasWholesale
+                        ? `${Number.isInteger(wholesale) ? wholesale : wholesale.toFixed(2)} BYN`
+                        : '—';
+                    const stockText = item.priceSummary.inStock
+                        ? (item.priceSummary.stockRaw || 'Есть')
+                        : 'Нет';
+                    const rrcOn = item.autoRrc !== false;
+                    const stockOn = item.autoStock !== false;
+                    const autoStatusText = rrcOn && stockOn
+                        ? 'Авто: РРЦ, Ост'
+                        : rrcOn
+                            ? 'Авто: РРЦ'
+                            : stockOn
+                                ? 'Авто: Ост'
+                                : 'Авто выкл.';
+
+                    return (
+                        <div className="price-sync-cell">
+                            <div className="price-sync-primary">
+                                <span className="price-sync-cost">{wholesaleText}</span>
+                                <span className={`price-sync-stock ${item.priceSummary.inStock ? 'is-in' : 'is-out'}`}>
+                                    <span className="stock-dot" aria-hidden="true" />
+                                    <span>{stockText}</span>
+                                </span>
+                            </div>
+                            <div className="price-sync-trigger-wrap">
+                                <button
+                                    ref={triggerRef}
+                                    type="button"
+                                    className={`price-sync-auto-trigger ${!rrcOn && !stockOn ? 'is-muted' : ''} ${isAutoPopoverOpen ? 'is-open' : ''}`}
+                                    onClick={() => setIsAutoPopoverOpen((v) => !v)}
+                                    aria-expanded={isAutoPopoverOpen}
+                                >
+                                    <FiSliders aria-hidden="true" />
+                                    <span>{autoStatusText}</span>
+                                </button>
+                                {isAutoPopoverOpen && popoverCoords && ReactDOM.createPortal(
+                                    <div
+                                        ref={popoverRef}
+                                        className="price-sync-popover"
+                                        style={{ top: popoverCoords.top, left: popoverCoords.left }}
+                                        onClick={(e) => e.stopPropagation()}
+                                        role="dialog"
+                                        aria-label={`Авто-регулирование: ${item.name}`}
+                                    >
+                                        <div className="popover-header">
+                                            <div className="popover-title">Авто-регулирование</div>
+                                            <div className="popover-summary">
+                                                Опт: {wholesaleText} · Остаток: {stockText}
+                                            </div>
+                                        </div>
+                                        <div className="popover-toggle-row">
+                                            <div className="popover-toggle-copy">
+                                                <strong>Авто-РРЦ</strong>
+                                                <span>Обновлять цену из прайса</span>
+                                            </div>
+                                            <label className="toggle-switch">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={rrcOn}
+                                                    onChange={() => onInlineAutoSettingToggle?.(item, 'autoRrc', !rrcOn)}
+                                                    aria-label={`Авто-РРЦ для ${item.name}`}
+                                                />
+                                                <span className="slider" />
+                                            </label>
+                                        </div>
+                                        <div className="popover-toggle-row">
+                                            <div className="popover-toggle-copy">
+                                                <strong>Авто-остаток</strong>
+                                                <span>Обновлять наличие</span>
+                                            </div>
+                                            <label className="toggle-switch">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={stockOn}
+                                                    onChange={() => onInlineAutoSettingToggle?.(item, 'autoStock', !stockOn)}
+                                                    aria-label={`Авто-остаток для ${item.name}`}
+                                                />
+                                                <span className="slider" />
+                                            </label>
+                                        </div>
+                                    </div>,
+                                    document.body
+                                )}
+                            </div>
+                        </div>
+                    );
+                })()}
             </td>
             <td onClick={(e) => e.stopPropagation()}>
                 <div className="price-input-wrapper">

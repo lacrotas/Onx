@@ -171,6 +171,103 @@
         }
     }
 
+    .price-sync-col {
+        white-space: nowrap;
+        min-width: 158px;
+    }
+
+    .price-sync-empty {
+        color: $admin-text-disabled;
+        font-size: 13px;
+    }
+
+    .price-sync-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+    }
+
+    .price-sync-primary {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        line-height: 1.3;
+        @include tabular-nums;
+    }
+
+    .price-sync-cost {
+        font-weight: 500;
+        color: $admin-text-main;
+    }
+
+    .price-sync-stock {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        font-weight: 500;
+
+        .stock-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        &.is-in {
+            color: $admin-text-secondary;
+
+            .stock-dot {
+                background: $admin-success;
+            }
+        }
+
+        &.is-out {
+            color: $admin-danger;
+
+            .stock-dot {
+                background: $admin-danger;
+            }
+        }
+    }
+
+    .price-sync-trigger-wrap {
+        position: relative;
+    }
+
+    .price-sync-auto-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: transparent;
+        border: none;
+        padding: 2px 5px;
+        margin-left: -5px;
+        border-radius: 5px;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: $admin-text-muted;
+        cursor: pointer;
+        transition: $admin-transition-colors;
+
+        svg {
+            font-size: 11px;
+            opacity: 0.85;
+        }
+
+        &:hover,
+        &.is-open {
+            background: $admin-bg-input;
+            color: $admin-text-main;
+        }
+
+        &.is-muted {
+            color: $admin-text-disabled;
+        }
+    }
+
     .index-input-wrapper {
         display: flex;
         align-items: center;
@@ -253,5 +350,121 @@
         input:checked + .slider:before {
             transform: translateX(18px);
         }
+    }
+}
+
+.price-sync-popover {
+    position: fixed;
+    z-index: 1200;
+    width: 256px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid $admin-border;
+    border-radius: $admin-radius-md;
+    box-shadow: $admin-shadow-lg;
+    font-family: $admin-font-main;
+    color: $admin-text-main;
+    animation: pricePopoverIn 0.14s #{$admin-ease};
+
+    .popover-header {
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid $admin-border;
+    }
+
+    .popover-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: $admin-text-main;
+    }
+
+    .popover-summary {
+        margin-top: 2px;
+        font-size: 11.5px;
+        color: $admin-text-muted;
+        @include tabular-nums;
+    }
+
+    .popover-toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+
+        & + .popover-toggle-row {
+            margin-top: 10px;
+        }
+    }
+
+    .popover-toggle-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+
+        strong {
+            font-size: 13px;
+            font-weight: 500;
+            color: $admin-text-main;
+        }
+
+        span {
+            font-size: 11px;
+            color: $admin-text-muted;
+        }
+    }
+
+    .toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 38px;
+        height: 22px;
+        flex-shrink: 0;
+
+        input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #d1d1d6;
+            transition: background-color 0.2s #{$admin-ease};
+            border-radius: 22px;
+
+            &:before {
+                position: absolute;
+                content: "";
+                height: 16px;
+                width: 16px;
+                left: 3px;
+                bottom: 3px;
+                background-color: #ffffff;
+                transition: transform 0.2s #{$admin-ease};
+                border-radius: 50%;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+            }
+        }
+
+        input:checked + .slider {
+            background-color: $admin-success;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(16px);
+        }
+    }
+}
+
+@keyframes pricePopoverIn {
+    from {
+        opacity: 0;
+        transform: translateY(-3px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
     }
 }

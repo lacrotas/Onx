@@ -1,0 +1,410 @@
+@import '../shared/styles/adminTheme';
+
+.ph-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 0 4px 32px;
+}
+
+.ph-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid $admin-border;
+    border-radius: $admin-radius-sm;
+    background: #ffffff;
+    color: $admin-text-secondary;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+        background: $admin-bg-card-hover;
+        color: $admin-text-main;
+    }
+}
+
+// Compact horizontal strip of recent import batches
+.ph-batches-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 6px;
+    @include scrollbar-custom;
+}
+
+.ph-batch-chip {
+    flex: 0 0 auto;
+    min-width: 196px;
+    padding: 10px 12px;
+    border: 1px solid $admin-border;
+    border-radius: $admin-radius-md;
+    background: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    transition: $admin-transition-interactive;
+    box-shadow: $admin-shadow-sm;
+
+    &:hover {
+        border-color: $admin-border-hover;
+    }
+
+    &.is-selected {
+        border-color: $admin-primary;
+        background: $admin-info-bg;
+    }
+
+    &.is-reverted {
+        opacity: 0.72;
+    }
+}
+
+.ph-chip-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    strong {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: $admin-text-main;
+        white-space: nowrap;
+    }
+}
+
+.ph-chip-rev {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: $admin-warning;
+    background: $admin-warning-bg;
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+
+.ph-chip-bottom {
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: $admin-text-muted;
+    @include tabular-nums;
+}
+
+// Single focused Cloudflare/Vanta audit log card
+.ph-card {
+    background: #ffffff;
+    border: 1px solid $admin-border;
+    border-radius: $admin-radius-lg;
+    overflow: hidden;
+    box-shadow: $admin-shadow-sm;
+}
+
+.ph-selected-batch-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    background: rgba(0, 113, 227, 0.05);
+    border-bottom: 1px solid $admin-border;
+}
+
+.ph-selected-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    strong {
+        font-size: 13px;
+        font-weight: 600;
+        color: $admin-text-main;
+    }
+
+    span {
+        font-size: 12px;
+        color: $admin-text-secondary;
+        @include tabular-nums;
+    }
+}
+
+.ph-selected-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ph-btn-revert {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: $admin-radius-sm;
+    border: 1px solid rgba(255, 59, 48, 0.35);
+    background: $admin-danger-bg;
+    color: $admin-danger;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+}
+
+.ph-btn-clear {
+    padding: 6px 10px;
+    border: none;
+    border-radius: $admin-radius-sm;
+    background: transparent;
+    color: $admin-primary;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+        background: rgba(0, 113, 227, 0.08);
+    }
+}
+
+.ph-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid $admin-border;
+
+    select,
+    input[type='date'] {
+        padding: 6px 10px;
+        border: 1px solid $admin-border;
+        border-radius: $admin-radius-sm;
+        background: #ffffff;
+        font-size: 12.5px;
+        color: $admin-text-main;
+    }
+}
+
+.ph-date-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: $admin-text-muted;
+}
+
+.ph-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: $admin-text-secondary;
+    cursor: pointer;
+    margin-left: 2px;
+
+    input {
+        accent-color: $admin-primary;
+    }
+}
+
+.ph-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid $admin-border;
+    border-radius: $admin-radius-sm;
+    background: $admin-bg;
+    margin-left: auto;
+
+    svg {
+        color: $admin-text-muted;
+    }
+
+    input {
+        border: none;
+        background: transparent;
+        padding: 6px 2px;
+        font-size: 12.5px;
+        min-width: 180px;
+
+        &:focus {
+            outline: none;
+        }
+    }
+
+    button {
+        border: none;
+        background: transparent;
+        color: $admin-text-muted;
+        cursor: pointer;
+        display: inline-flex;
+    }
+}
+
+.ph-table-wrap {
+    overflow-x: auto;
+}
+
+.ph-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+
+    th,
+    td {
+        padding: 11px 16px;
+        border-bottom: 1px solid $admin-border;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    tbody tr:hover {
+        background: $admin-bg;
+    }
+
+    thead th {
+        background: #fafafa;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: $admin-text-muted;
+        white-space: nowrap;
+    }
+
+    .text-right {
+        text-align: right;
+    }
+
+    tr.is-site-change {
+        background: rgba(0, 113, 227, 0.02);
+    }
+}
+
+.ph-empty-cell {
+    padding: 36px !important;
+    text-align: center !important;
+    color: $admin-text-muted;
+}
+
+.ph-time-cell {
+    white-space: nowrap;
+    width: 116px;
+    @include tabular-nums;
+}
+
+.ph-primary-line {
+    font-size: 13px;
+    font-weight: 500;
+    color: $admin-text-main;
+    line-height: 1.3;
+}
+
+.ph-secondary-line {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: $admin-text-muted;
+    line-height: 1.3;
+}
+
+.ph-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+}
+
+.ph-tabular {
+    @include tabular-nums;
+    white-space: nowrap;
+}
+
+.ph-badge {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    background: $admin-bg-input;
+    color: $admin-text-secondary;
+
+    &.tone-up { background: $admin-danger-bg; color: $admin-danger; }
+    &.tone-down { background: $admin-success-bg; color: $admin-success; }
+    &.tone-in { background: $admin-success-bg; color: $admin-success; }
+    &.tone-out { background: $admin-danger-bg; color: $admin-danger; }
+    &.tone-info { background: $admin-info-bg; color: $admin-primary; }
+    &.tone-warn { background: $admin-warning-bg; color: $admin-warning; }
+    &.tone-site { background: rgba(0, 113, 227, 0.12); color: $admin-primary; }
+}
+
+.ph-old {
+    color: $admin-text-muted;
+    text-decoration: line-through;
+}
+
+.ph-arrow-sep {
+    margin: 0 6px;
+    color: $admin-text-disabled;
+}
+
+.ph-new {
+    font-weight: 500;
+    color: $admin-text-main;
+}
+
+.ph-batch-link {
+    border: none;
+    background: transparent;
+    color: $admin-text-muted;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+
+    &:hover {
+        background: $admin-bg-input;
+        color: $admin-primary;
+    }
+}
+
+.ph-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-top: 1px solid $admin-border;
+    font-size: 12.5px;
+    color: $admin-text-muted;
+}
+
+.ph-page-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    button {
+        width: 30px;
+        height: 30px;
+        border-radius: $admin-radius-sm;
+        border: 1px solid $admin-border;
+        background: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+    }
+}

@@ -1,4 +1,4 @@
-const { Item, Category, Attribute } = require('../models/models');
+const { Item, Category, Attribute, PriceList, PriceListItem } = require('../models/models');
 const ApiError = require('../error/ApiError');
 const { Op } = require('sequelize');
 const { mediaProcessor } = require('../middleware/MediaProcessor');
@@ -207,7 +207,78 @@ class itemController {
         const items = await Item.findAll({
             order: [['sortOrder', 'ASC'], ['name', 'ASC']]
         });
-        return res.json(items);
+
+        const summaryByItemId = new Map();
+        try {
+            const links = await PriceListItem.findAll({
+                where: { itemId: { [Op.ne]: null }, isIgnored: false },
+                include: [{ model: PriceList, as: 'priceList', attributes: ['id', 'priority'] }],
+                attributes: ['id', 'itemId', 'wholesalePrice', 'rrcPrice', 'stockRaw', 'inStock', 'stockQty', 'isPresentInLastImport'],
+            });
+
+            const grouped = new Map();
+            for (const link of links) {
+                if (!grouped.has(link.itemId)) grouped.set(link.itemId, []);
+                grouped.get(link.itemId).push(link);
+            }
+
+            const toNumOrInf = (v) => {
+                if (v === null || v === undefined || v === '') return Number.POSITIVE_INFINITY;
+                const n = Number(v);
+                return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
+            };
+
+            for (const [itemId, itemLinks] of grouped.entries()) {
+                itemLinks.sort((a, b) => {
+                    const aInStock = Boolean(a.isPresentInLastImport && a.inStock);
+                    const bInStock = Boolean(b.isPresentInLastImport && b.inStock);
+                    if (aInStock !== bInStock) return aInStock ? -1 : 1;
+
+                    const aPresent = Boolean(a.isPresentInLastImport);
+                    const bPresent = Boolean(b.isPresentInLastImport);
+                    if (aPresent !== bPresent) return aPresent ? -1 : 1;
+
+                    const prioA = Number(a.priceList?.priority ?? 100);
+                    const prioB = Number(b.priceList?.priority ?? 100);
+                    if (prioA !== prioB) return prioA - prioB;
+
+                    const rrcDiff = toNumOrInf(a.rrcPrice) - toNumOrInf(b.rrcPrice);
+                    if (rrcDiff !== 0) return rrcDiff;
+
+                    return toNumOrInf(a.wholesalePrice) - toNumOrInf(b.wholesalePrice);
+                });
+
+                const best = itemLinks[0];
+                const wholesale = best.wholesalePrice !== null && best.wholesalePrice !== undefined
+                    ? Number(best.wholesalePrice)
+                    : null;
+
+                summaryByItemId.set(itemId, {
+                    linked: true,
+                    wholesalePrice: wholesale !== null && Number.isFinite(wholesale) ? wholesale : null,
+                    stockRaw: best.stockRaw || '',
+                    inStock: Boolean(best.isPresentInLastImport && best.inStock),
+                    isPresent: Boolean(best.isPresentInLastImport),
+                });
+            }
+        } catch (err) {
+            console.error('PriceSummary fetch skipped:', err.message);
+        }
+
+        const payload = items.map((it) => {
+            const json = it.toJSON();
+            const sum = summaryByItemId.get(json.id) || null;
+            if (sum && sum.wholesalePrice === null && json.wholesalePrice !== null && json.wholesalePrice !== undefined) {
+                const fallbackWholesale = Number(json.wholesalePrice);
+                sum.wholesalePrice = Number.isFinite(fallbackWholesale) ? fallbackWholesale : null;
+            }
+            return {
+                ...json,
+                priceSummary: sum,
+            };
+        });
+
+        return res.json(payload);
     }
 
     // get by params
@@ -550,6 +621,12 @@ class itemController {
             if (req.body.price !== undefined) updateData.price = req.body.price;
             if (req.body.isExist !== undefined) updateData.isExist = req.body.isExist;
             if (req.body.isShowed !== undefined) updateData.isShowed = req.body.isShowed;
+            if (req.body.autoStock !== undefined) {
+                updateData.autoStock = req.body.autoStock === true || req.body.autoStock === 'true' || req.body.autoStock === 1 || req.body.autoStock === '1';
+            }
+            if (req.body.autoRrc !== undefined) {
+                updateData.autoRrc = req.body.autoRrc === true || req.body.autoRrc === 'true' || req.body.autoRrc === 1 || req.body.autoRrc === '1';
+            }
             if (req.body.sortOrder !== undefined) updateData.sortOrder = parseSortOrder(req.body.sortOrder) ?? 0;
             if (req.body.badgeIds !== undefined) updateData.badgeIds = parseBadgeIds(req.body.badgeIds) ?? [];
             if (req.body.rating !== undefined) updateData.rating = req.body.rating;

@@ -103,6 +103,9 @@ const Item = sequelize.define('item', {
         defaultValue: [],
         allowNull: false
     },
+    autoStock: { type: DataTypes.BOOLEAN, defaultValue: true, allowNull: false },
+    autoRrc: { type: DataTypes.BOOLEAN, defaultValue: true, allowNull: false },
+    wholesalePrice: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
 })
 const Badge = sequelize.define('badge', {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
@@ -134,6 +137,84 @@ const Review = sequelize.define('review', {
     label: { type: DataTypes.STRING },
     description: { type: DataTypes.STRING(1000) },
     isShowed: { type: DataTypes.BOOLEAN },
+})
+
+// price lists & automation
+const PriceList = sequelize.define('price_list', {
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    name: { type: DataTypes.STRING, allowNull: false },
+    sourceType: { type: DataTypes.STRING, defaultValue: 'file', allowNull: false },
+    googleUrl: { type: DataTypes.TEXT, allowNull: true },
+    googleSheetId: { type: DataTypes.STRING, allowNull: true },
+    sheetConfigs: { type: DataTypes.JSONB, defaultValue: [], allowNull: false },
+    autoStockEnabled: { type: DataTypes.BOOLEAN, defaultValue: true, allowNull: false },
+    autoHideWhenOutOfStock: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
+    autoRrcEnabled: { type: DataTypes.BOOLEAN, defaultValue: true, allowNull: false },
+    priority: { type: DataTypes.INTEGER, defaultValue: 100, allowNull: false },
+    lastImportedAt: { type: DataTypes.DATE, allowNull: true },
+    lastFileName: { type: DataTypes.STRING, allowNull: true },
+    lastSummary: { type: DataTypes.JSONB, defaultValue: {}, allowNull: false },
+}, {
+    tableName: 'price_lists',
+})
+
+const PriceListItem = sequelize.define('price_list_item', {
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    priceListId: { type: DataTypes.INTEGER, allowNull: false },
+    sheetName: { type: DataTypes.STRING, allowNull: false },
+    rawSku: { type: DataTypes.STRING, allowNull: true },
+    normalizedSku: { type: DataTypes.STRING, allowNull: true },
+    rowKey: { type: DataTypes.STRING, allowNull: false },
+    name: { type: DataTypes.TEXT, allowNull: false },
+    wholesalePrice: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+    rrcPrice: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+    stockRaw: { type: DataTypes.STRING, allowNull: true },
+    inStock: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
+    stockQty: { type: DataTypes.INTEGER, allowNull: true },
+    isPresentInLastImport: { type: DataTypes.BOOLEAN, defaultValue: true, allowNull: false },
+    isIgnored: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
+    itemId: { type: DataTypes.INTEGER, allowNull: true },
+    autoStockOverride: { type: DataTypes.BOOLEAN, allowNull: true },
+    autoRrcOverride: { type: DataTypes.BOOLEAN, allowNull: true },
+    lastUpdatedAt: { type: DataTypes.DATE, allowNull: true },
+}, {
+    tableName: 'price_list_items',
+    indexes: [
+        { unique: true, fields: ['priceListId', 'rowKey'] },
+        { fields: ['itemId'] },
+        { fields: ['normalizedSku'] },
+    ],
+})
+
+const PriceImportBatch = sequelize.define('price_import_batch', {
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    priceListId: { type: DataTypes.INTEGER, allowNull: false },
+    status: { type: DataTypes.STRING, defaultValue: 'applied', allowNull: false },
+    sourceType: { type: DataTypes.STRING, defaultValue: 'file', allowNull: false },
+    fileName: { type: DataTypes.STRING, allowNull: true },
+    summary: { type: DataTypes.JSONB, defaultValue: {}, allowNull: false },
+    appliedBy: { type: DataTypes.STRING, allowNull: true },
+    revertedAt: { type: DataTypes.DATE, allowNull: true },
+}, {
+    tableName: 'price_import_batches',
+})
+
+const PriceChangeLog = sequelize.define('price_change_log', {
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    batchId: { type: DataTypes.INTEGER, allowNull: false },
+    priceListId: { type: DataTypes.INTEGER, allowNull: false },
+    priceListItemId: { type: DataTypes.INTEGER, allowNull: true },
+    itemId: { type: DataTypes.INTEGER, allowNull: true },
+    sku: { type: DataTypes.STRING, allowNull: true },
+    productName: { type: DataTypes.TEXT, allowNull: false },
+    changeType: { type: DataTypes.STRING, allowNull: false },
+    field: { type: DataTypes.STRING, allowNull: false },
+    oldValue: { type: DataTypes.TEXT, allowNull: true },
+    newValue: { type: DataTypes.TEXT, allowNull: true },
+    appliedToSite: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
+    siteSnapshotBefore: { type: DataTypes.JSONB, allowNull: true },
+}, {
+    tableName: 'price_change_logs',
 })
 
 // ==================== СВЯЗИ МЕЖДУ МОДЕЛЯМИ ====================
@@ -172,6 +253,25 @@ Busket.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 User.hasMany(Order, { foreignKey: 'userId', onDelete: 'CASCADE' });
 Order.belongsTo(User, { foreignKey: 'userId' });
 
+// 6. Прайс-листы и автоматизация
+PriceList.hasMany(PriceListItem, { foreignKey: 'priceListId', onDelete: 'CASCADE', as: 'items' });
+PriceListItem.belongsTo(PriceList, { foreignKey: 'priceListId', as: 'priceList' });
+
+Item.hasMany(PriceListItem, { foreignKey: 'itemId', onDelete: 'SET NULL', as: 'supplierLinks' });
+PriceListItem.belongsTo(Item, { foreignKey: 'itemId', as: 'item' });
+
+PriceList.hasMany(PriceImportBatch, { foreignKey: 'priceListId', onDelete: 'CASCADE', as: 'batches' });
+PriceImportBatch.belongsTo(PriceList, { foreignKey: 'priceListId', as: 'priceList' });
+
+PriceImportBatch.hasMany(PriceChangeLog, { foreignKey: 'batchId', onDelete: 'CASCADE', as: 'logs' });
+PriceChangeLog.belongsTo(PriceImportBatch, { foreignKey: 'batchId', as: 'batch' });
+
+PriceList.hasMany(PriceChangeLog, { foreignKey: 'priceListId', onDelete: 'CASCADE', as: 'changeLogs' });
+PriceChangeLog.belongsTo(PriceList, { foreignKey: 'priceListId', as: 'priceList' });
+
+Item.hasMany(PriceChangeLog, { foreignKey: 'itemId', onDelete: 'SET NULL', as: 'priceChangeLogs' });
+PriceChangeLog.belongsTo(Item, { foreignKey: 'itemId', as: 'item' });
+
 module.exports = {
     Slider,
     Qwestion,
@@ -183,5 +283,9 @@ module.exports = {
     Badge,
     Review,
     Order,
-    Busket
+    Busket,
+    PriceList,
+    PriceListItem,
+    PriceImportBatch,
+    PriceChangeLog
 }
